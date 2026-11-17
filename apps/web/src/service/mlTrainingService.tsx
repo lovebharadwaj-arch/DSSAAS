@@ -3,6 +3,48 @@ import { apiRequest } from "../lib/api";
 export type MLTask = "classification" | "regression";
 
 // ---------------------------------------------
+// Unsupervised learning types
+// ---------------------------------------------
+
+export type UnsupervisedTask =
+  | "clustering"
+  | "dimensionality_reduction"
+  | "anomaly_detection";
+
+export interface UnsupervisedResult {
+  algorithm: string;
+  total_rows: number;
+
+  // Clustering
+  cluster_count?: number;
+  noise_points?: number;
+  metrics?: Record<string, number | null>;
+  silhouette_score?: number | null;
+  assignments?: Record<string, unknown>[];
+
+  // Dimensionality reduction
+  n_components?: number;
+  explained_variance_ratio?: number[] | null;
+  rows?: {
+    row_index: number;
+    components: number[];
+  }[];
+
+  // Anomaly detection
+  normal_count?: number;
+  anomaly_count?: number;
+  contamination?: number;
+  anomaly_indices?: number[];
+  // The backend may return row_index, label and anomaly_score.
+}
+
+export interface UnsupervisedResponse {
+  success: boolean;
+  dataset_id: string;
+  result: UnsupervisedResult;
+}
+
+// ---------------------------------------------
 // Dataset types
 // ---------------------------------------------
 
@@ -30,6 +72,20 @@ export interface MLSamplePrediction {
   predicted: unknown;
 }
 
+export interface CrossValidationMetric {
+  mean: number;
+  std: number;
+  scores?: number[];
+}
+
+export interface CrossValidationResult {
+  status: "completed" | "skipped";
+  folds?: number;
+  requested_folds?: number;
+  reason?: string;
+  metrics?: Record<string, CrossValidationMetric>;
+}
+
 export interface MLTrainingResult {
   task: MLTask;
   algorithm: string;
@@ -38,6 +94,7 @@ export interface MLTrainingResult {
   training_rows?: number;
   testing_rows?: number;
   metrics: Record<string, number>;
+  cross_validation?: CrossValidationResult;
   sample_predictions?: MLSamplePrediction[];
 }
 
@@ -180,6 +237,18 @@ export interface MLModelVersionsResponse {
 export interface MLLatestVersionResponse {
   success: boolean;
   model: MLModelVersion;
+}
+
+export interface MLTrainingResult {
+  task: MLTask;
+  algorithm: string;
+  target_column: string;
+  total_rows?: number;
+  training_rows?: number;
+  testing_rows?: number;
+  metrics: Record<string, number>;
+  cross_validation?: CrossValidationResult;
+  sample_predictions?: MLSamplePrediction[];
 }
 
 // ---------------------------------------------
@@ -362,6 +431,10 @@ export async function trainDatasetModel(
 
           metrics: getMetrics(summary.metrics),
 
+          cross_validation: isRecord(summary.cross_validation)
+            ? (summary.cross_validation as unknown as CrossValidationResult)
+            : undefined,
+
           sample_predictions: Array.isArray(summary.sample_predictions)
             ? (summary.sample_predictions as MLSamplePrediction[])
             : [],
@@ -440,5 +513,66 @@ export function getModelArtifactStatus(
   return apiRequest<MLArtifactStatusResponse>(
     `/organizations/${encodeURIComponent(organizationId)}/models/${encodeURIComponent(modelId)}/artifacts/status`,
     token,
+  );
+}
+
+// ---------------------------------------------
+// Unsupervised learning API
+// ---------------------------------------------
+
+export function runClustering(
+  organizationId: string,
+  datasetId: string,
+  token: string,
+  input: {
+    algorithm: string;
+    n_clusters: number;
+  },
+): Promise<UnsupervisedResponse> {
+  return apiRequest<UnsupervisedResponse>(
+    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/clustering`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function runDimensionalityReduction(
+  organizationId: string,
+  datasetId: string,
+  token: string,
+  input: {
+    algorithm: string;
+    n_components: number;
+  },
+): Promise<UnsupervisedResponse> {
+  return apiRequest<UnsupervisedResponse>(
+    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/dimensionality-reduction`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function runAnomalyDetection(
+  organizationId: string,
+  datasetId: string,
+  token: string,
+  input: {
+    algorithm: string;
+    contamination: number;
+  },
+): Promise<UnsupervisedResponse> {
+  return apiRequest<UnsupervisedResponse>(
+    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/anomaly-detection`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    },
   );
 }

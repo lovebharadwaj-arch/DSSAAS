@@ -387,9 +387,14 @@ export async function trainDatasetModelHandler(
             source_model_id: sourceModel?.id ?? null,
 
             metrics: result.metrics ?? {},
+
+            // Cross-validation results
+            cross_validation: result.cross_validation ?? null,
+
             total_rows: result.total_rows,
             training_rows: result.training_rows,
             testing_rows: result.testing_rows,
+
             sample_predictions: result.sample_predictions ?? [],
           },
           startedAt,

@@ -1,7 +1,6 @@
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   CloudUpload,
   Database,
   Layers3,
@@ -12,7 +11,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import PageHeader from "../../component/dashboard/PageHeader";
 import StatCard from "../../component/dashboard/StatCard";
-import { checkCsvFile, type CsvCheckResult } from "../../service/checkCSV";
 import {
   listDatasets,
   uploadDataset,
@@ -24,7 +22,6 @@ import Modal from "./Modal";
 export default function DatasetsPage() {
   const [showUpload, setShowUpload] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  const [result, setResult] = useState<CsvCheckResult | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
@@ -97,23 +94,22 @@ export default function DatasetsPage() {
     void loadDatasets();
   }, [organizationId, token]);
 
-  const isCsv = file?.name.toLowerCase().endsWith(".csv") ?? false;
-
   function resetUpload() {
     setShowUpload(false);
     setFile(null);
-    setResult(null);
     setError("");
     setLoading(false);
   }
 
   function handleFileChange(selectedFile?: File) {
     setFile(selectedFile ?? null);
-    setResult(null);
     setError("");
 
-    if (selectedFile && !selectedFile.name.toLowerCase().endsWith(".csv")) {
-      setError("CSV checking is currently supported only for .csv files.");
+    if (
+      selectedFile &&
+      !selectedFile.name.toLowerCase().match(/\.(csv|tsv|xlsx|json|parquet)$/i)
+    ) {
+      setError("Please select a supported dataset file type.");
     }
 
     if (selectedFile && selectedFile.size > 100 * 1024 * 1024) {
@@ -127,36 +123,25 @@ export default function DatasetsPage() {
       return;
     }
 
-    if (!isCsv) {
-      setError("Please select a CSV file to validate.");
-      return;
-    }
-
     if (file.size > 100 * 1024 * 1024) {
       setError("The maximum allowed file size is 100 MB.");
       return;
     }
 
+    if (!token || !organizationId) {
+      setError(
+        "Your session is missing organization data. Please log in again.",
+      );
+      return;
+    }
+
     setLoading(true);
     setError("");
-    setResult(null);
 
     try {
-      const data = await checkCsvFile(file);
-      setResult(data);
-
-      if (data.valid) {
-        if (!token || !organizationId) {
-          setError(
-            "Your session is missing organization data. Please log in again.",
-          );
-          return;
-        }
-
-        await uploadDataset(token, organizationId, file);
-        await loadDatasets();
-        resetUpload();
-      }
+      await uploadDataset(token, organizationId, file);
+      await loadDatasets();
+      resetUpload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
@@ -271,71 +256,6 @@ export default function DatasetsPage() {
               </div>
             )}
 
-            {/* Validation result */}
-            {result && (
-              <div className="space-y-4 rounded-xl border border-slate-700 bg-slate-900/60 p-4">
-                <div className="flex items-center gap-2">
-                  {result.valid ? (
-                    <CheckCircle2 size={20} className="text-emerald-400" />
-                  ) : (
-                    <AlertCircle size={20} className="text-red-400" />
-                  )}
-
-                  <h3 className="font-semibold text-white">
-                    {result.valid
-                      ? "CSV validation successful"
-                      : "CSV validation failed"}
-                  </h3>
-                </div>
-
-                {result.summary && (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {[
-                      ["Rows", result.summary.rows],
-                      ["Columns", result.summary.columns],
-                      ["Missing values", result.summary.missing_values],
-                      ["Duplicate rows", result.summary.duplicate_rows],
-                    ].map(([label, value]) => (
-                      <div
-                        key={String(label)}
-                        className="rounded-lg border border-slate-700 bg-slate-800/70 p-3">
-                        <p className="text-xs text-slate-400">{label}</p>
-                        <p className="mt-1 text-xl font-bold text-white">
-                          {value}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {result.errors.length > 0 && (
-                  <div>
-                    <h4 className="mb-2 text-sm font-medium text-red-300">
-                      Errors
-                    </h4>
-                    <ul className="list-inside list-disc space-y-1 text-sm text-red-300">
-                      {result.errors.map((item, index) => (
-                        <li key={`${index}-${item}`}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {result.warnings.length > 0 && (
-                  <div>
-                    <h4 className="mb-2 text-sm font-medium text-amber-300">
-                      Warnings
-                    </h4>
-                    <ul className="list-inside list-disc space-y-1 text-sm text-amber-300">
-                      {result.warnings.map((item, index) => (
-                        <li key={`${index}-${item}`}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Actions */}
             <div className="flex flex-wrap justify-end gap-2">
               <button
@@ -350,22 +270,15 @@ export default function DatasetsPage() {
                 type="button"
                 className="primary-button flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={handleUpload}
-                disabled={
-                  !file || loading || !isCsv || file.size > 100 * 1024 * 1024
-                }>
+                disabled={!file || loading || file.size > 100 * 1024 * 1024}>
                 {loading ? (
                   <>
                     <LoaderCircle size={15} className="animate-spin" />
-                    Checking CSV...
-                  </>
-                ) : result?.valid ? (
-                  <>
-                    Validated
-                    <CheckCircle2 size={15} />
+                    Uploading...
                   </>
                 ) : (
                   <>
-                    Check CSV
+                    Upload dataset
                     <ArrowRight size={14} />
                   </>
                 )}
@@ -384,8 +297,8 @@ export default function DatasetsPage() {
             </div>
 
             <p className="text-[10px] text-slate-500">
-              This step validates the CSV through your existing checker. It does
-              not yet save the dataset to your database.
+              Selecting a supported file uploads it directly to your
+              organization.
             </p>
           </div>
         </Modal>

@@ -20,6 +20,24 @@ export interface DatasetRecord {
   updated_at?: string;
 }
 
+export interface DatasetVersion {
+  id: string;
+  dataset_id: string;
+  version_number: number;
+  storage_key: string;
+  file_size_bytes: number;
+  schema_snapshot: {
+    columns: string[];
+    rowCount: number;
+  };
+  created_at: string;
+}
+
+interface DatasetVersionsResponse {
+  success: boolean;
+  data: DatasetVersion[];
+}
+
 export interface DatasetListResponse {
   success: boolean;
   message?: string;
@@ -97,4 +115,68 @@ export async function deleteDataset(
       method: "DELETE",
     },
   );
+}
+
+export async function listDatasetVersions(
+  token: string,
+  organizationId: string,
+  datasetId: string,
+): Promise<DatasetVersion[]> {
+  const result = await apiRequest<DatasetVersionsResponse>(
+    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/versions`,
+    token,
+  );
+
+  return result.data ?? [];
+}
+
+export async function downloadDatasetVersion(
+  token: string,
+  organizationId: string,
+  datasetId: string,
+  versionId: string,
+): Promise<void> {
+  const API_BASE_URL =
+    import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+  const endpoint =
+    `/organizations/${encodeURIComponent(organizationId)}` +
+    `/datasets/${encodeURIComponent(datasetId)}` +
+    `/versions/${encodeURIComponent(versionId)}/download`;
+
+  const response = await fetch(
+    `${API_BASE_URL.replace(/\/+$/, "")}${endpoint}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    let message = "Unable to download dataset version.";
+
+    try {
+      const result = await response.json();
+      message = result.message || message;
+    } catch {
+      // Keep the default error message.
+    }
+
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const downloadUrl = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = downloadUrl;
+  link.download = `cleaned-dataset-${datasetId}.csv`;
+
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(downloadUrl);
 }

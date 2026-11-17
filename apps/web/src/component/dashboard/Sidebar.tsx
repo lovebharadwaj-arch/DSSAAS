@@ -14,6 +14,7 @@ import {
   Settings,
   Users,
   Zap,
+  WandSparkles,
 } from "lucide-react";
 import "../../index.css";
 import BrandLogo from "./BrandLogo";
@@ -26,6 +27,7 @@ const navPrimary: { label: PageKey; icon: React.ElementType; hint?: string }[] =
   [
     { label: "Dashboard", icon: LayoutDashboard },
     { label: "Datasets", icon: Database },
+    { label: "Data Cleaning", icon: WandSparkles },
     { label: "Analytics", icon: BarChart3 },
     { label: "AI Services", icon: BrainCircuit },
     { label: "Models", icon: Layers3 },
@@ -40,6 +42,7 @@ const navManage: { label: PageKey; icon: React.ElementType }[] = [
 type PageKey =
   | "Dashboard"
   | "Datasets"
+  | "Data Cleaning"
   | "Analytics"
   | "AI Services"
   | "ML Workspace"

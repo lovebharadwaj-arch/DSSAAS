@@ -1,0 +1,33 @@
+{
+  "model_id": "9dc6fdad-9c96-4bdf-b642-734782d3ae64",
+  "task": "regression",
+  "algorithm": "random_forest",
+  "target_column": "sepal.length",
+  "features": [
+    {
+      "name": "sepal.width",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "petal.length",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "petal.width",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "variety",
+      "type": "category",
+      "nullable": false,
+      "options": [
+        "Setosa",
+        "Versicolor",
+        "Virginica"
+      ]
+    }
+  ]
+}

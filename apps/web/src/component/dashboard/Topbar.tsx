@@ -8,24 +8,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/authContext";
 
-type PageKey =
-  | "Dashboard"
-  | "Datasets"
-  | "Analytics"
-  | "AI Services"
-  | "ML Workspace"
-  | "DL Workspace"
-  | "NLP Workspace"
-  | "Computer Vision Workspace"
-  | "AI Workspace"
-  | "Models"
-  | "CSV Corrector"
-  | "Reports"
-  | "Team"
-  | "Settings"
-  | "Login"
-  | "Signup";
-
 interface TopbarProps {
   page: string;
   search: string;

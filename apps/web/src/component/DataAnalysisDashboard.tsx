@@ -81,7 +81,8 @@ export default function DatasetAnalysisDashboard({
   })();
 
   useEffect(() => {
-    const columnName = selectedColumn?.name;
+    const rawColumnName = selectedColumn?.name;
+    const columnName = typeof rawColumnName === "string" ? rawColumnName : "";
 
     if (!columnName) {
       return;

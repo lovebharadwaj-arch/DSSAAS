@@ -49,6 +49,7 @@ export default function DataCleaning({
       const data = await previewDataCleaning(organizationId, datasetId, token, {
         removeDuplicates,
         missingValues,
+        removeEmptyRows: false,
       });
 
       setResult(data);
@@ -78,6 +79,7 @@ export default function DataCleaning({
         {
           removeDuplicates,
           missingValues,
+          removeEmptyRows: false,
         },
       );
 

@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 
 import Dashboard from "../Pages/Dashboard";
 import AnalyticsPage from "../Pages/[service]/AnalyticsPage";
+import DataCleaningPage from "../Pages/[service]/DataCleaningPage";
 import DatasetsPage from "../Pages/[service]/DatasetPage";
 import ModelsPage from "../Pages/[service]/ModelsPage";
 import ReportsPage from "../Pages/[service]/ReportPage";
@@ -18,6 +19,7 @@ import Topbar from "../component/dashboard/Topbar";
 type PageKey =
   | "Dashboard"
   | "Datasets"
+  | "Data Cleaning"
   | "Analytics"
   | "AI Services"
   | "ML Workspace"
@@ -45,6 +47,7 @@ const routeToPage: Record<string, PageKey> = {
   "/dashboard": "Dashboard",
   "/home": "Dashboard",
   "/dataset": "Datasets",
+  "/data-cleaning": "Data Cleaning",
   "/analytics": "Analytics",
   "/services": "AI Services",
   "/services/ml": "ML Workspace",
@@ -82,6 +85,9 @@ export default function DSSAASLayout() {
 
       case "Datasets":
         return <DatasetsPage />;
+
+      case "Data Cleaning":
+        return <DataCleaningPage />;
 
       case "Analytics":
         return <AnalyticsPage />;

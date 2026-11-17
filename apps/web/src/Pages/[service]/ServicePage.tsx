@@ -11,23 +11,6 @@ import {
 } from "lucide-react";
 import PageHeader from "../../component/dashboard/PageHeader";
 
-type PageKey =
-  | "Dashboard"
-  | "Datasets"
-  | "Analytics"
-  | "AI Services"
-  | "ML Workspace"
-  | "DL Workspace"
-  | "NLP Workspace"
-  | "Computer Vision Workspace"
-  | "AI Workspace"
-  | "Models"
-  | "CSV Corrector"
-  | "Reports"
-  | "Team"
-  | "Settings"
-  | "Login"
-  | "Signup";
 type ServiceKey = "ML" | "DL" | "NLP" | "Computer Vision" | "AI";
 
 const serviceInfo: Record<

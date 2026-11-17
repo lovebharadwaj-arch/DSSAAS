@@ -21,23 +21,34 @@ from __future__ import annotations
 
 import math
 import warnings
+from xml.parsers.expat import model
 
 import numpy as np
 import pandas as pd
 
 from sklearn.metrics import (
     accuracy_score,
+    balanced_accuracy_score,
+    confusion_matrix,
     explained_variance_score,
     f1_score,
+    log_loss,
+    matthews_corrcoef,
     mean_absolute_error,
     mean_absolute_percentage_error,
     mean_squared_error,
     precision_score,
     r2_score,
     recall_score,
+    roc_auc_score,
 )
 
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import (
+    train_test_split,
+    cross_validate,
+    StratifiedKFold,
+    KFold,
+)
 from sklearn.pipeline import Pipeline
 
 from ..preprocessing import make_preprocessor
@@ -308,18 +319,45 @@ def _validate_regression_algorithm_target(
 # 7. Classification evaluation
 # ============================================================
 
+
 def _evaluate_classification(
     y_test: pd.Series,
     predictions: np.ndarray,
+    model: Pipeline,
+    X_test: pd.DataFrame,
 ) -> dict:
-    """Calculate classification evaluation metrics."""
+    """
+    Calculate comprehensive classification evaluation metrics.
 
-    return {
+    Includes:
+        - Accuracy
+        - Balanced accuracy
+        - Weighted precision, recall and F1
+        - Macro precision, recall and F1
+        - Matthews correlation coefficient
+        - Confusion matrix
+        - Per-class precision, recall and F1
+        - ROC-AUC when probability predictions are available
+        - Log loss when probability predictions are available
+    """
+
+    # --------------------------------------------------------
+    # Get the classes learned by the model
+    # --------------------------------------------------------
+
+    classes = np.asarray(model.classes_)
+
+    # --------------------------------------------------------
+    # Basic classification metrics
+    # --------------------------------------------------------
+
+    metrics = {
         "accuracy": float(
-            accuracy_score(
-                y_test,
-                predictions,
-            )
+            accuracy_score(y_test, predictions)
+        ),
+
+        "balanced_accuracy": float(
+            balanced_accuracy_score(y_test, predictions)
         ),
 
         "precision_weighted": float(
@@ -348,7 +386,151 @@ def _evaluate_classification(
                 zero_division=0,
             )
         ),
+
+        "precision_macro": float(
+            precision_score(
+                y_test,
+                predictions,
+                average="macro",
+                zero_division=0,
+            )
+        ),
+
+        "recall_macro": float(
+            recall_score(
+                y_test,
+                predictions,
+                average="macro",
+                zero_division=0,
+            )
+        ),
+
+        "f1_macro": float(
+            f1_score(
+                y_test,
+                predictions,
+                average="macro",
+                zero_division=0,
+            )
+        ),
+
+        "mcc": float(
+            matthews_corrcoef(
+                y_test,
+                predictions,
+            )
+        ),
     }
+
+    # --------------------------------------------------------
+    # Confusion matrix
+    # --------------------------------------------------------
+
+    matrix = confusion_matrix(
+        y_test,
+        predictions,
+        labels=classes,
+    )
+
+    metrics["confusion_matrix"] = {
+        "labels": [
+            _json_value(label)
+            for label in classes
+        ],
+        "matrix": matrix.tolist(),
+    }
+
+    # --------------------------------------------------------
+    # Per-class metrics
+    # --------------------------------------------------------
+
+    class_precision = precision_score(
+        y_test,
+        predictions,
+        labels=classes,
+        average=None,
+        zero_division=0,
+    )
+
+    class_recall = recall_score(
+        y_test,
+        predictions,
+        labels=classes,
+        average=None,
+        zero_division=0,
+    )
+
+    class_f1 = f1_score(
+        y_test,
+        predictions,
+        labels=classes,
+        average=None,
+        zero_division=0,
+    )
+
+    metrics["per_class"] = [
+        {
+            "class": _json_value(label),
+            "precision": float(class_precision[index]),
+            "recall": float(class_recall[index]),
+            "f1": float(class_f1[index]),
+            "support": int(matrix[index].sum()),
+        }
+        for index, label in enumerate(classes)
+    ]
+
+    # --------------------------------------------------------
+    # Optional probability-based metrics
+    # --------------------------------------------------------
+
+
+    # --------------------------------------------------------
+    # Optional probability-based metrics
+    # --------------------------------------------------------
+
+    metrics["roc_auc"] = None
+    metrics["log_loss"] = None
+
+    if hasattr(model, "predict_proba"):
+
+        try:
+            probabilities = model.predict_proba(X_test)
+
+            metrics["log_loss"] = float(
+                log_loss(
+                    y_test,
+                    probabilities,
+                    labels=classes,
+                )
+            )
+
+            if len(classes) == 2:
+
+                metrics["roc_auc"] = float(
+                    roc_auc_score(
+                        y_test,
+                        probabilities[:, 1],
+                    )
+                )
+
+            elif len(classes) > 2:
+
+                metrics["roc_auc"] = float(
+                    roc_auc_score(
+                        y_test,
+                        probabilities,
+                        labels=classes,
+                        multi_class="ovr",
+                        average="weighted",
+                    )
+                )
+
+        except (ValueError, TypeError):
+            # Some test splits or class distributions do not
+            # support these probability-based calculations.
+            pass
+
+    return metrics
 
 
 # ============================================================
@@ -498,6 +680,152 @@ def _evaluate_regression(
 
 
 # ============================================================
+# Cross-validation evaluation
+# ============================================================
+
+def _run_cross_validation(
+    model: Pipeline,
+    X_train: pd.DataFrame,
+    y_train: pd.Series,
+    task: str,
+    cv_folds: int = 5,
+) -> dict:
+    """
+    Evaluate a complete preprocessing + model pipeline
+    using cross-validation.
+
+    Classification uses StratifiedKFold.
+    Regression uses KFold.
+    """
+
+    # --------------------------------------------------------
+    # Step 1: Configure cross-validation
+    # --------------------------------------------------------
+
+    if task == "classification":
+
+        minimum_class_count = int(
+            y_train.value_counts().min()
+        )
+
+        # Avoid requesting more folds than samples
+        # available in the smallest class.
+        n_splits = min(
+            cv_folds,
+            minimum_class_count,
+        )
+
+        if n_splits < 2:
+            return {
+                "status": "skipped",
+                "reason": (
+                    "At least 2 training samples per class "
+                    "are required for cross-validation."
+                ),
+                "requested_folds": cv_folds,
+            }
+
+        cv = StratifiedKFold(
+            n_splits=n_splits,
+            shuffle=True,
+            random_state=42,
+        )
+
+        scoring = {
+            "accuracy": "accuracy",
+            "balanced_accuracy": "balanced_accuracy",
+            "precision_weighted": "precision_weighted",
+            "recall_weighted": "recall_weighted",
+            "f1_weighted": "f1_weighted",
+        }
+
+    elif task == "regression":
+
+        n_splits = min(
+            cv_folds,
+            len(X_train),
+        )
+
+        if n_splits < 2:
+            return {
+                "status": "skipped",
+                "reason": (
+                    "At least 2 training samples "
+                    "are required for cross-validation."
+                ),
+                "requested_folds": cv_folds,
+            }
+
+        cv = KFold(
+            n_splits=n_splits,
+            shuffle=True,
+            random_state=42,
+        )
+
+        scoring = {
+            "mae": "neg_mean_absolute_error",
+            "rmse": "neg_root_mean_squared_error",
+            "r2": "r2",
+        }
+
+    else:
+        raise ValueError(
+            "Unsupported cross-validation task."
+        )
+
+    # --------------------------------------------------------
+    # Step 2: Execute cross-validation
+    # --------------------------------------------------------
+
+    results = cross_validate(
+        estimator=model,
+        X=X_train,
+        y=y_train,
+        cv=cv,
+        scoring=scoring,
+        n_jobs=1,
+        error_score="raise",
+    )
+
+    # --------------------------------------------------------
+    # Step 3: Calculate mean and standard deviation
+    # --------------------------------------------------------
+
+    metric_results = {}
+
+    for metric_name, scoring_name in scoring.items():
+
+        scores = results[
+            f"test_{metric_name}"
+        ]
+
+        # sklearn returns negative values for
+        # loss-based regression scoring.
+        if scoring_name.startswith("neg_"):
+            scores = -scores
+
+        metric_results[metric_name] = {
+            "mean": float(np.mean(scores)),
+            "std": float(np.std(scores)),
+            "scores": [
+                float(score)
+                for score in scores
+            ],
+        }
+
+    # --------------------------------------------------------
+    # Step 4: Return results
+    # --------------------------------------------------------
+
+    return {
+        "status": "completed",
+        "folds": int(n_splits),
+        "metrics": metric_results,
+    }
+
+
+
+# ============================================================
 # 9. Main supervised training function
 # ============================================================
 
@@ -507,6 +835,7 @@ def train_supervised(
     task: str,
     algorithm: str = "random_forest",
     test_size: float = 0.2,
+    cv_folds: int = 5,
 ):
     """
     Train and evaluate a supervised machine learning algorithm.
@@ -535,6 +864,14 @@ def train_supervised(
     # --------------------------------------------------------
     # Step 1: Validate training configuration
     # --------------------------------------------------------
+
+    if (
+            not isinstance(cv_folds, int)
+            or isinstance(cv_folds, bool)
+            or not 2 <= cv_folds <= 10
+       ):raise ValueError(
+        "cv_folds must be an integer between 2 and 10."
+    )
 
     if task not in {"classification", "regression"}:
 
@@ -751,6 +1088,17 @@ def train_supervised(
             ("model", estimator),
         ]
     )
+    # --------------------------------------------------------
+    # Step 12: Cross-validation evaluation
+    # --------------------------------------------------------
+
+    cross_validation = _run_cross_validation(
+        model=model,
+        X_train=X_train,
+        y_train=y_train,
+        task=scoring_task,
+        cv_folds=cv_folds,
+    )
 
     # --------------------------------------------------------
     # Step 12: Train the model
@@ -774,9 +1122,11 @@ def train_supervised(
     if scoring_task == "classification":
 
         metrics = _evaluate_classification(
-            y_test,
-            predictions,
-        )
+                y_test,
+                predictions,
+                model,
+                X_test,
+            )
 
     else:
 
@@ -821,6 +1171,7 @@ def train_supervised(
 
         # Evaluation results.
         "metrics": metrics,
+        "cross_validation": cross_validation,
         "sample_predictions": sample_predictions,
 
         # Used for automatic prediction forms.

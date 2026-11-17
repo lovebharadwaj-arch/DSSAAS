@@ -5,6 +5,9 @@ export type MissingValueStrategy = "keep" | "drop_rows" | "fill_empty";
 export interface CleaningOptions {
   removeDuplicates: boolean;
   missingValues: MissingValueStrategy;
+  trimWhitespace?: boolean;
+  removeEmptyRows: boolean;
+  removeEmptyColumns?: boolean;
 }
 
 export interface CleaningPreview {

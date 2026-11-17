@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from api.routes.ml_routes import router as ml_router
+from api.routes.unsupervised_routes import router as unsupervised_router
 from machineLearning.registry import get_algorithms
 
 from service.csv_corrector.corrector import correct_csv
@@ -26,7 +27,7 @@ from service.ml_training_service import (
     get_model_schema,
     get_model_artifact_status,
 )
-
+from api.routes.data_cleaning_routes import router as data_cleaning_router
 # --------------------------------------------------
 # FastAPI Application
 # --------------------------------------------------
@@ -42,7 +43,8 @@ app = FastAPI(
 # --------------------------------------------------
 
 app.include_router(ml_router, prefix="/ml")
-
+app.include_router(unsupervised_router, prefix="/unsupervised")
+app.include_router(data_cleaning_router)
 # --------------------------------------------------
 # CORS Configuration
 # --------------------------------------------------
@@ -82,7 +84,18 @@ class TrainingRequest(BaseModel):
     target_column: str
     task: Literal["classification", "regression"]
     algorithm: str = "random_forest"
-    test_size: float = Field(default=0.2, ge=0.1, le=0.4)
+
+    test_size: float = Field(
+        default=0.2,
+        ge=0.1,
+        le=0.4,
+    )
+
+    cv_folds: int = Field(
+        default=5,
+        ge=2,
+        le=10,
+    )
 
 
 class PredictRequest(BaseModel):
@@ -384,6 +397,7 @@ def train_ml_model(request: TrainingRequest):
             task=request.task,
             algorithm=request.algorithm,
             test_size=request.test_size,
+            cv_folds=request.cv_folds,
         )
 
     except ValueError as error:

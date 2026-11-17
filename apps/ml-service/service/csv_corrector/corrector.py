@@ -24,6 +24,8 @@ def correct_csv(
     missing_strategies: dict | None = None,
     date_formats: dict[str, str] | None = None,
     remove_duplicates: bool = False,
+     remove_empty_rows: bool = False,
+    remove_empty_columns: bool = False,
     duplicate_subset: list[str] | None = None,
     convert_types: bool = False,
     convert_columns: list[str] | None = None,
@@ -74,6 +76,41 @@ def correct_csv(
     if trim_whitespace:
         df = normalize_text(df)
         operations.append({"operation": "trim_whitespace"})
+
+    # Remove rows where every value is missing or empty.
+    if remove_empty_rows:
+        before_rows = len(df)
+
+        df = df.dropna(
+            how="all"
+        )
+
+        empty_row_mask = df.apply(
+            lambda column: column.astype(str).str.strip().eq("")
+        ).all(axis=1)
+
+        df = df.loc[~empty_row_mask].reset_index(drop=True)
+
+        operations.append({
+            "operation": "remove_empty_rows",
+            "removed": before_rows - len(df),
+        })
+
+    # Remove columns where every value is missing or empty.
+    if remove_empty_columns:
+        before_columns = len(df.columns)
+
+        empty_column_mask = df.apply(
+            lambda column: column.isna()
+            | column.astype(str).str.strip().eq("")
+        ).all(axis=0)
+
+        df = df.loc[:, ~empty_column_mask]
+
+        operations.append({
+            "operation": "remove_empty_columns",
+            "removed": before_columns - len(df.columns),
+        })
 
     # Detect and standardize missing-value tokens.
     df, missing_report = normalize_missing_values(

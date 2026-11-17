@@ -18,7 +18,14 @@ import { columnDistributionHandler } from "../controllers/columnDistribution.con
 import { previewDataCleaningHandler } from "../controllers/dataCleaning.controller.ts";
 import { previewDatasetHandler } from "../controllers/dataSetPreview.controller.ts";
 
+import { listDatasetVersionsHandler } from "../controllers/datasetVersion.controller.ts";
+import { downloadDatasetVersionHandler } from "../controllers/datasetVersionDownload.controller.ts";
 import { trainDatasetModelHandler } from "../controllers/mlTraining.controller.ts";
+import {
+  runAnomalyDetectionHandler,
+  runClusteringHandler,
+  runDimensionalityReductionHandler,
+} from "../controllers/unsupervised.controller.ts";
 
 const router = Router({ mergeParams: true });
 
@@ -48,5 +55,37 @@ router.post("/:datasetId/clean/preview", previewDataCleaningHandler);
 router.post("/:datasetId/clean/save", saveCleanedDatasetVersionHandler);
 
 router.post("/:datasetId/train", trainDatasetModelHandler);
+
+// =====================================================
+// Unsupervised Machine Learning
+// =====================================================
+
+router.post(
+  "/:datasetId/clustering",
+  authenticateToken,
+  requireOrganizationMembership,
+  runClusteringHandler,
+);
+
+router.post(
+  "/:datasetId/dimensionality-reduction",
+  authenticateToken,
+  requireOrganizationMembership,
+  runDimensionalityReductionHandler,
+);
+
+router.post(
+  "/:datasetId/anomaly-detection",
+  authenticateToken,
+  requireOrganizationMembership,
+  runAnomalyDetectionHandler,
+);
+
+router.get("/:datasetId/versions", listDatasetVersionsHandler);
+
+router.get(
+  "/:datasetId/versions/:versionId/download",
+  downloadDatasetVersionHandler,
+);
 
 export default router;

@@ -1,0 +1,18 @@
+{
+  "model_id": "a5f0fabc-5598-4d07-8d0a-e2ebe55862d8",
+  "task": "classification",
+  "algorithm": "random_forest",
+  "target_column": "purchased",
+  "features": [
+    {
+      "name": "age",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "salary",
+      "type": "number",
+      "nullable": false
+    }
+  ]
+}

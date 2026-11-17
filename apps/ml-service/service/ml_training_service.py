@@ -49,6 +49,7 @@ def train_model(
     task: str,
     algorithm: str = "random_forest",
     test_size: float = 0.2,
+    cv_folds: int = 5,
 ) -> dict[str, Any]:
 
     if not rows:
@@ -60,6 +61,7 @@ def train_model(
         task=task,
         algorithm=algorithm,
         test_size=test_size,
+        cv_folds=cv_folds,
     )
 
     model_id = str(uuid4())
@@ -91,6 +93,7 @@ def train_model(
         "total_rows": result["total_rows"],
         "training_rows": result["training_rows"],
         "testing_rows": result["testing_rows"],
+        "cross_validation": result["cross_validation"],
         "metrics": result["metrics"],
         "sample_predictions": result["sample_predictions"],
         "artifact_status": "saved",

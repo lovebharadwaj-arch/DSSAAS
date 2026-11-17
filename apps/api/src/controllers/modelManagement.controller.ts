@@ -539,7 +539,7 @@ export async function listModelVersionsHandler(
 
   const modelId = req.params.modelId;
 
-  if (!uuidSchema.safeParse(modelId).success) {
+  if (typeof modelId !== "string" || !uuidSchema.safeParse(modelId).success) {
     res.status(400).json({
       success: false,
       message: "Invalid model ID.",
@@ -590,7 +590,7 @@ export async function getLatestModelVersionHandler(
 
   const modelId = req.params.modelId;
 
-  if (!uuidSchema.safeParse(modelId).success) {
+  if (typeof modelId !== "string" || !uuidSchema.safeParse(modelId).success) {
     res.status(400).json({
       success: false,
       message: "Invalid model ID.",

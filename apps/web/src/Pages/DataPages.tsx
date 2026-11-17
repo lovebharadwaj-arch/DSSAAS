@@ -160,7 +160,6 @@ const DataPages = () => {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    ```tsx
                     {datasets.map((dataset) => {
                       const isActive = selectedDatasetId === dataset.id;
 
@@ -220,7 +219,6 @@ const DataPages = () => {
                         </div>
                       );
                     })}
-                    ```
                   </div>
                 )}
               </aside>

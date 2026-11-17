@@ -13,6 +13,31 @@ export interface PredictModelInput {
   input_data: Record<string, unknown>;
 }
 
+// =====================================================
+// Unsupervised ML Input Types
+// =====================================================
+
+export interface UnsupervisedInput {
+  rows: Record<string, unknown>[];
+  algorithm?: string;
+}
+
+export interface ClusteringInput extends UnsupervisedInput {
+  n_clusters?: number;
+}
+
+export interface DimensionalityReductionInput extends UnsupervisedInput {
+  n_components?: number;
+}
+
+export interface AnomalyDetectionInput extends UnsupervisedInput {
+  contamination?: number;
+}
+
+// =====================================================
+// POST Request Helper
+// =====================================================
+
 async function callMLService(endpoint: string, input: object) {
   const controller = new AbortController();
 
@@ -56,6 +81,10 @@ async function callMLService(endpoint: string, input: object) {
   }
 }
 
+// =====================================================
+// Supervised ML Functions
+// =====================================================
+
 export function trainPythonModel(input: TrainModelInput) {
   return callMLService("/models/train", input);
 }
@@ -63,6 +92,28 @@ export function trainPythonModel(input: TrainModelInput) {
 export function predictPythonModel(input: PredictModelInput) {
   return callMLService("/models/predict", input);
 }
+
+// =====================================================
+// Unsupervised ML Functions
+// =====================================================
+
+export function runPythonClustering(input: ClusteringInput) {
+  return callMLService("/unsupervised/clustering", input);
+}
+
+export function runPythonDimensionalityReduction(
+  input: DimensionalityReductionInput,
+) {
+  return callMLService("/unsupervised/dimensionality-reduction", input);
+}
+
+export function runPythonAnomalyDetection(input: AnomalyDetectionInput) {
+  return callMLService("/unsupervised/anomaly-detection", input);
+}
+
+// =====================================================
+// GET Request Helper
+// =====================================================
 
 async function getMLService(endpoint: string) {
   const controller = new AbortController();
@@ -106,9 +157,17 @@ async function getMLService(endpoint: string) {
   }
 }
 
+// =====================================================
+// Model Schema
+// =====================================================
+
 export function getPythonModelSchema(modelId: string) {
   return getMLService(`/models/${encodeURIComponent(modelId)}/schema`);
 }
+
+// =====================================================
+// Model Artifact Status
+// =====================================================
 
 export interface MLArtifactStatus {
   success: boolean;

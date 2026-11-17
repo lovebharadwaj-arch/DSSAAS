@@ -1,12 +1,15 @@
+import { parse } from "csv-parse/sync";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { parse } from "csv-parse/sync";
 import { pool } from "../config/postragesql.ts";
 
 export interface SaveCleanedDatasetOptions {
   removeDuplicates: boolean;
   missingValues: "keep" | "drop_rows" | "fill_empty";
+  trimWhitespace?: boolean;
+  removeEmptyRows?: boolean;
+  removeEmptyColumns?: boolean;
 }
 
 interface DatasetVersionRow {
@@ -39,11 +42,39 @@ function stringifyCsv(records: string[][]): string {
 }
 
 function cleanRows(
+  columns: string[],
   rows: string[][],
   options: SaveCleanedDatasetOptions,
-): string[][] {
-  let cleaned = rows;
+): { columns: string[]; rows: string[][] } {
+  let cleanedColumns = [...columns];
+  let cleaned = rows.map((row) => [...row]);
 
+  // 1. Trim leading and trailing whitespace.
+  if (options.trimWhitespace) {
+    cleaned = cleaned.map((row) => row.map((value) => value.trim()));
+  }
+
+  // 2. Remove rows where every cell is empty.
+  if (options.removeEmptyRows) {
+    cleaned = cleaned.filter((row) => row.some((value) => value.trim() !== ""));
+  }
+
+  // 3. Remove columns where every data cell is empty.
+  if (options.removeEmptyColumns && cleaned.length > 0) {
+    const columnsToKeep = cleanedColumns
+      .map((_, index) => index)
+      .filter((index) => cleaned.some((row) => row[index].trim() !== ""));
+
+    if (columnsToKeep.length === 0) {
+      throw new Error("NO_COLUMNS_REMAIN");
+    }
+
+    cleanedColumns = columnsToKeep.map((index) => cleanedColumns[index]);
+
+    cleaned = cleaned.map((row) => columnsToKeep.map((index) => row[index]));
+  }
+
+  // 4. Handle missing values.
   if (options.missingValues === "drop_rows") {
     cleaned = cleaned.filter((row) =>
       row.every((value) => value.trim() !== ""),
@@ -54,11 +85,12 @@ function cleanRows(
     );
   }
 
+  // 5. Remove duplicate rows.
   if (options.removeDuplicates) {
     const seen = new Set<string>();
 
     cleaned = cleaned.filter((row) => {
-      const key = JSON.stringify(row);
+      const key = JSON.stringify(row.map((value) => value.trim()));
 
       if (seen.has(key)) {
         return false;
@@ -69,7 +101,10 @@ function cleanRows(
     });
   }
 
-  return cleaned;
+  return {
+    columns: cleanedColumns,
+    rows: cleaned,
+  };
 }
 
 export async function saveCleanedDatasetVersion(
@@ -126,8 +161,12 @@ export async function saveCleanedDatasetVersion(
     throw new Error("INVALID_CSV");
   }
 
-  const cleanedRows = cleanRows(rows, options);
-  const cleanedCsv = stringifyCsv([columns, ...cleanedRows]);
+  const cleaned = cleanRows(columns, rows, options);
+
+  const cleanedRows = cleaned.rows;
+  const cleanedColumns = cleaned.columns;
+
+  const cleanedCsv = stringifyCsv([cleanedColumns, ...cleanedRows]);
   const fileName = `${randomUUID()}.csv`;
   const storageKey = `local/datasets/${fileName}`;
 
@@ -203,7 +242,7 @@ export async function saveCleanedDatasetVersion(
         storageKey,
         fileSizeBytes,
         JSON.stringify({
-          columns,
+          columns: cleanedColumns,
           rowCount: cleanedRows.length,
         }),
         userId,
@@ -231,4 +270,88 @@ export async function saveCleanedDatasetVersion(
   } finally {
     client.release();
   }
+}
+
+export async function listCleanedDatasetVersions(
+  organizationId: string,
+  datasetId: string,
+) {
+  const result = await pool.query(
+    `SELECT
+       dv.id,
+       dv.dataset_id,
+       dv.version_number,
+       dv.storage_key,
+       dv.file_size_bytes,
+       dv.schema_snapshot,
+       dv.created_at
+     FROM public.dataset_versions dv
+     INNER JOIN public.datasets d
+       ON d.id = dv.dataset_id
+       AND d.organization_id = dv.organization_id
+     WHERE dv.dataset_id = $1
+       AND dv.organization_id = $2
+       AND d.status <> 'deleted'
+     ORDER BY dv.version_number DESC`,
+    [datasetId, organizationId],
+  );
+
+  return result.rows;
+}
+
+export async function getCleanedDatasetVersionFile(
+  organizationId: string,
+  datasetId: string,
+  versionId: string,
+) {
+  const result = await pool.query<{
+    storage_key: string;
+    version_number: number;
+  }>(
+    `SELECT
+       dv.storage_key,
+       dv.version_number
+     FROM public.dataset_versions dv
+     INNER JOIN public.datasets d
+       ON d.id = dv.dataset_id
+       AND d.organization_id = dv.organization_id
+     WHERE dv.id = $1
+       AND dv.dataset_id = $2
+       AND dv.organization_id = $3
+       AND d.status <> 'deleted'
+     LIMIT 1`,
+    [versionId, datasetId, organizationId],
+  );
+
+  const version = result.rows[0];
+
+  if (!version) {
+    throw new Error("DATASET_VERSION_NOT_FOUND");
+  }
+
+  const filename = path.basename(version.storage_key);
+
+  if (!filename || filename === "." || filename === "..") {
+    throw new Error("INVALID_STORAGE_KEY");
+  }
+
+  const uploadDirectory = path.resolve(process.cwd(), "uploads", "datasets");
+
+  const filePath = path.resolve(uploadDirectory, filename);
+
+  if (path.dirname(filePath) !== uploadDirectory) {
+    throw new Error("INVALID_STORAGE_PATH");
+  }
+
+  try {
+    await fs.access(filePath);
+  } catch {
+    throw new Error("VERSION_FILE_NOT_FOUND");
+  }
+
+  return {
+    filePath,
+    filename: `cleaned-dataset-v${version.version_number}.csv`,
+    versionNumber: version.version_number,
+  };
 }

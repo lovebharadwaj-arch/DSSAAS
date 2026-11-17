@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+
 import {
   AlertCircle,
   ArrowRight,
@@ -17,20 +18,48 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
+
 import { useEffect, useMemo, useState } from "react";
 
 import {
   getDatasetPreview,
   getDatasets,
   listModels,
+  runAnomalyDetection,
+  runClustering,
+  runDimensionalityReduction,
   trainDatasetModel,
   type DatasetOption,
   type DatasetPreview,
   type MLModelSummary,
   type MLTrainingResponse,
+  type UnsupervisedResponse,
 } from "../../service/mlTrainingService";
 
 type ServiceKey = "ML" | "DL" | "NLP" | "Computer Vision" | "AI";
+
+const tasks: Record<ServiceKey, string[]> = {
+  ML: [
+    "Classification",
+    "Regression",
+    "Clustering",
+    "Dimensionality Reduction",
+    "Anomaly Detection",
+  ],
+  DL: ["Neural network", "Image model", "Sequence model"],
+  NLP: [
+    "Sentiment analysis",
+    "Text classification",
+    "Entity extraction",
+    "Text summarization",
+  ],
+  "Computer Vision": [
+    "Image classification",
+    "Object detection",
+    "Image quality check",
+  ],
+  AI: ["Data assistant", "Insight generation", "Prompt playground"],
+};
 
 type ServiceInfo = {
   subtitle: string;
@@ -93,25 +122,27 @@ const serviceInfo: Record<ServiceKey, ServiceInfo> = {
   },
 };
 
-const tasks: Record<ServiceKey, string[]> = {
-  ML: ["Classification", "Regression", "Clustering"],
-  DL: ["Neural network", "Image model", "Sequence model"],
-  NLP: [
-    "Sentiment analysis",
-    "Text classification",
-    "Entity extraction",
-    "Text summarization",
-  ],
-  "Computer Vision": [
-    "Image classification",
-    "Object detection",
-    "Image quality check",
-  ],
-  AI: ["Data assistant", "Insight generation", "Prompt playground"],
-};
-
 const algorithms: Record<ServiceKey, string[]> = {
-  ML: ["Automatic (Python service)"],
+  ML: [
+    "Automatic (Python service)",
+    "kmeans",
+    "mini_batch_kmeans",
+    "dbscan",
+    "agglomerative",
+    "gaussian_mixture",
+    "mean_shift",
+    "spectral",
+    "pca",
+    "truncated_svd",
+    "kernel_pca",
+    "isomap",
+    "factor_analysis",
+    "nmf",
+    "isolation_forest",
+    "local_outlier_factor",
+    "one_class_svm",
+    "elliptic_envelope",
+  ],
   DL: ["Dense neural network", "CNN", "RNN / LSTM", "Transformer"],
   NLP: [
     "Text classification pipeline",
@@ -131,16 +162,50 @@ function cx(...values: (string | false | null | undefined)[]) {
   return values.filter(Boolean).join(" ");
 }
 
-function formatMetricName(name: string) {
-  return name
+function formatMetricName(value: string | null | undefined): string {
+  if (!value || typeof value !== "string") {
+    return "Not selected";
+  }
+
+  return value
     .replaceAll("_", " ")
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
-function displayCell(value: unknown) {
+function displayCell(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
-  if (typeof value === "object") return JSON.stringify(value);
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value) ?? "—";
+    } catch {
+      return "Unable to display";
+    }
+  }
+
   return String(value);
+}
+
+function formatUnsupervisedValue(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value.toFixed(4) : "—";
+  }
+
+  if (typeof value === "boolean" || typeof value === "string") {
+    return String(value);
+  }
+
+  if (typeof value === "string" || typeof value === "boolean") {
+    return String(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(formatUnsupervisedValue).join(", ");
+  }
+
+  return displayCell(value);
 }
 
 function normalizeDatasetOptions(payload: unknown): DatasetOption[] {
@@ -246,6 +311,69 @@ function normalizeDatasetPreview(payload: unknown): DatasetPreview | null {
   };
 }
 
+type WorkspaceFeature =
+  | "dataset-overview"
+  | "data-cleaning"
+  | "feature-engineering"
+  | "model-training"
+  | "cross-validation"
+  | "model-evaluation"
+  | "model-comparison"
+  | "predictions"
+  | "model-management";
+
+const mlWorkspaceFeatures: Array<{
+  id: WorkspaceFeature;
+  label: string;
+  description: string;
+}> = [
+  {
+    id: "dataset-overview",
+    label: "Dataset Overview",
+    description: "Profile data quality, columns, and row counts.",
+  },
+  {
+    id: "data-cleaning",
+    label: "Data Cleaning",
+    description: "Handle nulls, duplicates, types, and outliers.",
+  },
+  {
+    id: "feature-engineering",
+    label: "Feature Engineering",
+    description: "Encode, scale, and transform features.",
+  },
+  {
+    id: "model-training",
+    label: "Model Training",
+    description: "Train supervised and unsupervised models.",
+  },
+  {
+    id: "cross-validation",
+    label: "Cross Validation",
+    description: "Review k-fold validation metrics.",
+  },
+  {
+    id: "model-evaluation",
+    label: "Model Evaluation",
+    description: "Inspect metrics and sample predictions.",
+  },
+  {
+    id: "model-comparison",
+    label: "Model Comparison",
+    description: "Compare model families and versions.",
+  },
+  {
+    id: "predictions",
+    label: "Predictions",
+    description: "Generate inferences from saved models.",
+  },
+  {
+    id: "model-management",
+    label: "Model Management",
+    description: "Track versions, status, and lifecycle.",
+  },
+];
+
 export default function WorkspacePage({
   service,
   onBack,
@@ -276,7 +404,6 @@ export default function WorkspacePage({
 
   const [loadingDatasets, setLoadingDatasets] = useState(false);
   const [loadingPreview, setLoadingPreview] = useState(false);
-
   const [training, setTraining] = useState(false);
 
   const [error, setError] = useState("");
@@ -285,7 +412,14 @@ export default function WorkspacePage({
   const [trainingResult, setTrainingResult] =
     useState<MLTrainingResponse | null>(null);
 
-  // Model versioning state
+  const [unsupervisedResult, setUnsupervisedResult] =
+    useState<UnsupervisedResponse | null>(null);
+
+  const [nClusters, setNClusters] = useState(3);
+  const [nComponents, setNComponents] = useState(2);
+  const [contamination, setContamination] = useState(5);
+
+  // Model versioning state.
   const [models, setModels] = useState<MLModelSummary[]>([]);
   const [sourceModelId, setSourceModelId] = useState("");
   const [loadingModels, setLoadingModels] = useState(false);
@@ -295,18 +429,42 @@ export default function WorkspacePage({
   );
 
   const [token] = useState(() => sessionStorage.getItem("accessToken") ?? "");
+  const [activeFeature, setActiveFeature] =
+    useState<WorkspaceFeature>("dataset-overview");
 
   const info = serviceInfo[service];
   const Icon = info.icon;
+
+  useEffect(() => {
+    if (service === "ML") {
+      setActiveFeature("dataset-overview");
+    }
+  }, [service]);
+
+  // Task flags.
+  const isSupervisedTask = task === "Classification" || task === "Regression";
+
+  const isClusteringTask = task === "Clustering";
+
+  const isDimensionalityReductionTask = task === "Dimensionality Reduction";
+
+  const isAnomalyDetectionTask = task === "Anomaly Detection";
+
+  const isUnsupervisedTask =
+    isClusteringTask || isDimensionalityReductionTask || isAnomalyDetectionTask;
+
+  const isMLTaskSupported = isSupervisedTask || isUnsupervisedTask;
 
   const selectedDataset = useMemo(
     () => datasets.find((item) => item.id === datasetId),
     [datasets, datasetId],
   );
 
-  // Only the latest ready version of a matching task can be continued.
+  // Only the latest ready version of a matching supervised task can be continued.
   const availableSourceModels = useMemo(() => {
     const selectedTask = task.toLowerCase();
+
+    if (service !== "ML" || !isSupervisedTask) return [];
 
     return models.filter(
       (model) =>
@@ -314,13 +472,57 @@ export default function WorkspacePage({
         model.is_latest === true &&
         model.task_type === selectedTask,
     );
-  }, [models, task]);
+  }, [models, task, service, isSupervisedTask]);
 
   const selectedSourceModel = useMemo(
     () =>
       availableSourceModels.find((model) => model.id === sourceModelId) ?? null,
     [availableSourceModels, sourceModelId],
   );
+
+  const activeAlgorithms =
+    service !== "ML"
+      ? algorithms[service]
+      : isSupervisedTask
+        ? ["Automatic (Python service)"]
+        : isClusteringTask
+          ? [
+              "kmeans",
+              "mini_batch_kmeans",
+              "dbscan",
+              "agglomerative",
+              "gaussian_mixture",
+              "mean_shift",
+              "spectral",
+            ]
+          : isDimensionalityReductionTask
+            ? [
+                "pca",
+                "truncated_svd",
+                "kernel_pca",
+                "isomap",
+                "factor_analysis",
+                "nmf",
+              ]
+            : isAnomalyDetectionTask
+              ? [
+                  "isolation_forest",
+                  "local_outlier_factor",
+                  "one_class_svm",
+                  "elliptic_envelope",
+                ]
+              : algorithms[service];
+
+  const previewColumns = preview?.columns ?? [];
+  const previewRows = preview?.rows ?? [];
+
+  const unsupervisedData = unsupervisedResult?.result;
+
+  const assignmentColumns = Object.keys(
+    unsupervisedData?.assignments?.[0] ?? {},
+  );
+
+  const hasExecutionResult = Boolean(trainingResult || unsupervisedResult);
 
   // Load organization datasets.
   useEffect(() => {
@@ -413,7 +615,7 @@ export default function WorkspacePage({
     };
   }, [service, organizationId, token]);
 
-  // Clear an invalid selection when task or available models change.
+  // Clear an invalid source model selection when task or models change.
   useEffect(() => {
     if (
       sourceModelId &&
@@ -428,6 +630,8 @@ export default function WorkspacePage({
     if (service !== "ML" || !organizationId || !token || !datasetId) {
       setPreview(null);
       setTarget("");
+      setTrainingResult(null);
+      setUnsupervisedResult(null);
       return;
     }
 
@@ -440,6 +644,7 @@ export default function WorkspacePage({
       setPreview(null);
       setTarget("");
       setTrainingResult(null);
+      setUnsupervisedResult(null);
 
       try {
         const response: unknown = await getDatasetPreview(
@@ -500,6 +705,10 @@ export default function WorkspacePage({
     );
 
     setAlgorithm(algorithms[service][0]);
+    setTrainingResult(null);
+    setUnsupervisedResult(null);
+    setError("");
+    setNotice("");
   }, [service]);
 
   async function handleTrainModel() {
@@ -513,9 +722,9 @@ export default function WorkspacePage({
       return;
     }
 
-    if (task !== "Classification" && task !== "Regression") {
+    if (!isSupervisedTask) {
       setError(
-        "Clustering is not supported by the current Python training endpoint. Choose Classification or Regression.",
+        "Choose Classification or Regression to train a supervised model.",
       );
       return;
     }
@@ -527,7 +736,6 @@ export default function WorkspacePage({
       return;
     }
 
-    // Validate the selected source model before submitting.
     if (
       sourceModelId &&
       !availableSourceModels.some((model) => model.id === sourceModelId)
@@ -542,6 +750,7 @@ export default function WorkspacePage({
     setError("");
     setNotice("");
     setTrainingResult(null);
+    setUnsupervisedResult(null);
 
     try {
       const result: unknown = await trainDatasetModel(
@@ -552,8 +761,6 @@ export default function WorkspacePage({
           targetColumn: target,
           task: task.toLowerCase() as "classification" | "regression",
           testSize: testSize / 100,
-
-          // No sourceModelId means create a new model family.
           ...(sourceModelId ? { sourceModelId } : {}),
         },
       );
@@ -593,9 +800,108 @@ export default function WorkspacePage({
     }
   }
 
+  async function handleUnsupervisedAnalysis() {
+    if (!organizationId || !token) {
+      setError("Please sign in before running an analysis.");
+      return;
+    }
+
+    if (!datasetId) {
+      setError("Select a dataset before running an analysis.");
+      return;
+    }
+
+    setTraining(true);
+    setError("");
+    setNotice("");
+    setTrainingResult(null);
+    setUnsupervisedResult(null);
+
+    try {
+      let response: UnsupervisedResponse;
+
+      if (isClusteringTask) {
+        response = await runClustering(organizationId, datasetId, token, {
+          algorithm,
+          n_clusters: nClusters,
+        });
+      } else if (isDimensionalityReductionTask) {
+        response = await runDimensionalityReduction(
+          organizationId,
+          datasetId,
+          token,
+          {
+            algorithm,
+            n_components: nComponents,
+          },
+        );
+      } else if (isAnomalyDetectionTask) {
+        response = await runAnomalyDetection(organizationId, datasetId, token, {
+          algorithm,
+          contamination: contamination / 100,
+        });
+      } else {
+        throw new Error("Please select a supported unsupervised task.");
+      }
+
+      console.log(
+        "UNSUPERVISED API RESPONSE:",
+        JSON.stringify(response, null, 2),
+      );
+
+      // The API response has an additional nested result object.
+      const responseEnvelope = response.result as unknown as {
+        success?: boolean;
+        operation?: string;
+        result?: UnsupervisedResponse["result"];
+      };
+
+      const analysisResult = responseEnvelope?.result ?? response.result;
+
+      if (
+        !response.success ||
+        responseEnvelope?.success === false ||
+        !analysisResult ||
+        !analysisResult.algorithm
+      ) {
+        throw new Error(
+          "The analysis service returned an invalid or unsuccessful response.",
+        );
+      }
+
+      // Save the normalized response for the results panel.
+      const normalizedResponse: UnsupervisedResponse = {
+        success: true,
+        dataset_id: response.dataset_id,
+        result: analysisResult,
+      };
+
+      setUnsupervisedResult(normalizedResponse);
+
+      console.log("NORMALIZED ANALYSIS RESULT:", analysisResult);
+
+      setNotice(`${task} completed successfully.`);
+    } catch (err) {
+      console.error("UNSUPERVISED ANALYSIS ERROR:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to complete the unsupervised analysis.",
+      );
+    } finally {
+      setTraining(false);
+    }
+  }
+
   function handlePrimaryAction() {
     if (service === "ML") {
-      void handleTrainModel();
+      if (isUnsupervisedTask) {
+        void handleUnsupervisedAnalysis();
+      } else if (isSupervisedTask) {
+        void handleTrainModel();
+      }
+
       return;
     }
 
@@ -605,11 +911,6 @@ export default function WorkspacePage({
 
     setError("");
   }
-
-  const isMLTaskSupported = task === "Classification" || task === "Regression";
-
-  const previewColumns = preview?.columns ?? [];
-  const previewRows = preview?.rows ?? [];
 
   return (
     <>
@@ -675,6 +976,30 @@ export default function WorkspacePage({
         </div>
       )}
 
+      {service === "ML" && (
+        <div className="mb-5 overflow-x-auto pb-1">
+          <nav className="flex min-w-max gap-2 rounded-2xl border border-slate-800 bg-slate-900/70 p-1.5">
+            {mlWorkspaceFeatures.map((feature) => (
+              <button
+                key={feature.id}
+                type="button"
+                onClick={() => setActiveFeature(feature.id)}
+                className={cx(
+                  "rounded-xl px-3 py-2 text-left text-xs font-medium transition",
+                  activeFeature === feature.id
+                    ? "bg-indigo-500/20 text-indigo-100 ring-1 ring-indigo-400/40"
+                    : "text-slate-300 hover:bg-slate-800 hover:text-white",
+                )}>
+                <div className="font-semibold">{feature.label}</div>
+                <div className="mt-0.5 text-[10px] text-slate-400">
+                  {feature.description}
+                </div>
+              </button>
+            ))}
+          </nav>
+        </div>
+      )}
+
       <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
         <div className="space-y-5">
           <section className="panel p-5 sm:p-6">
@@ -730,8 +1055,8 @@ export default function WorkspacePage({
               </select>
             )}
 
-            {/* Model family and version selection */}
-            {service === "ML" && (
+            {/* Model versioning is only available for supervised training. */}
+            {service === "ML" && isSupervisedTask && (
               <div className="mb-5">
                 <label htmlFor="workspace-source-model" className="form-label">
                   Model versioning
@@ -761,7 +1086,7 @@ export default function WorkspacePage({
                   {loadingModels
                     ? "Loading existing models..."
                     : selectedSourceModel
-                      ? `Continuing ${selectedSourceModel.name}: the next version will be v${selectedSourceModel.version + 1}.`
+                      ? `Continuing ${selectedSourceModel.name}: the next version will be v${(selectedSourceModel.version ?? 1) + 1}.`
                       : availableSourceModels.length > 0
                         ? "Select an existing model to create its next version, or create a new model family."
                         : "No compatible ready models found. Training will create a new model family."}
@@ -861,6 +1186,17 @@ export default function WorkspacePage({
                     setError("");
                     setNotice("");
                     setTrainingResult(null);
+                    setUnsupervisedResult(null);
+
+                    if (item === "Classification" || item === "Regression") {
+                      setAlgorithm("Automatic (Python service)");
+                    } else if (item === "Clustering") {
+                      setAlgorithm("kmeans");
+                    } else if (item === "Dimensionality Reduction") {
+                      setAlgorithm("pca");
+                    } else if (item === "Anomaly Detection") {
+                      setAlgorithm("isolation_forest");
+                    }
                   }}
                   className={cx(
                     "choice-card",
@@ -890,15 +1226,15 @@ export default function WorkspacePage({
               className="form-select mb-5"
               value={algorithm}
               onChange={(event) => setAlgorithm(event.target.value)}
-              disabled={service === "ML"}>
-              {algorithms[service].map((item) => (
+              disabled={service === "ML" && isSupervisedTask}>
+              {activeAlgorithms.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>
               ))}
             </select>
 
-            {service === "ML" && (
+            {service === "ML" && isSupervisedTask && (
               <p className="-mt-3 mb-5 text-[10px] leading-5 text-slate-500">
                 The current Python endpoint selects its algorithm automatically.
                 The model returned by the service is shown in the evaluation
@@ -906,7 +1242,102 @@ export default function WorkspacePage({
               </p>
             )}
 
-            {service === "ML" && (
+            {/* Clustering parameters */}
+            {service === "ML" && isClusteringTask && (
+              <div className="mb-5">
+                <label htmlFor="workspace-n-clusters" className="form-label">
+                  Number of clusters
+                </label>
+
+                <input
+                  id="workspace-n-clusters"
+                  type="number"
+                  className="form-select"
+                  min="2"
+                  max="20"
+                  value={nClusters}
+                  onChange={(event) =>
+                    setNClusters(
+                      Math.min(
+                        20,
+                        Math.max(2, Number(event.target.value) || 2),
+                      ),
+                    )
+                  }
+                />
+
+                <p className="mt-2 text-[10px] text-slate-500">
+                  Choose how many groups the algorithm should identify.
+                </p>
+              </div>
+            )}
+
+            {/* Dimensionality reduction parameters */}
+            {service === "ML" && isDimensionalityReductionTask && (
+              <div className="mb-5">
+                <label htmlFor="workspace-n-components" className="form-label">
+                  Number of components
+                </label>
+
+                <input
+                  id="workspace-n-components"
+                  type="number"
+                  className="form-select"
+                  min="2"
+                  max="10"
+                  value={nComponents}
+                  onChange={(event) =>
+                    setNComponents(
+                      Math.min(
+                        10,
+                        Math.max(2, Number(event.target.value) || 2),
+                      ),
+                    )
+                  }
+                />
+
+                <p className="mt-2 text-[10px] text-slate-500">
+                  Choose the number of dimensions in the reduced dataset.
+                </p>
+              </div>
+            )}
+
+            {/* Anomaly detection parameters */}
+            {service === "ML" && isAnomalyDetectionTask && (
+              <div className="mb-5">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <label
+                    htmlFor="workspace-contamination"
+                    className="form-label !mb-0">
+                    Expected anomaly percentage
+                  </label>
+
+                  <span className="text-xs font-semibold text-indigo-300">
+                    {contamination}%
+                  </span>
+                </div>
+
+                <input
+                  id="workspace-contamination"
+                  type="range"
+                  className="w-full accent-indigo-400"
+                  min="1"
+                  max="50"
+                  step="1"
+                  value={contamination}
+                  onChange={(event) =>
+                    setContamination(Number(event.target.value))
+                  }
+                />
+
+                <p className="mt-2 text-[10px] text-slate-500">
+                  Estimated proportion of unusual records in your dataset.
+                </p>
+              </div>
+            )}
+
+            {/* Supervised learning parameters */}
+            {service === "ML" && isSupervisedTask && (
               <>
                 <label htmlFor="workspace-target" className="form-label">
                   Target column
@@ -960,14 +1391,6 @@ export default function WorkspacePage({
                   <span>10% test · more training data</span>
                   <span>40% test · more evaluation data</span>
                 </div>
-
-                {!isMLTaskSupported && (
-                  <p className="mb-4 rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs leading-5 text-amber-200">
-                    Clustering is visible in the workspace, but this training
-                    endpoint currently supports Classification and Regression
-                    only.
-                  </p>
-                )}
               </>
             )}
 
@@ -982,7 +1405,7 @@ export default function WorkspacePage({
                     loadingDatasets ||
                     loadingPreview ||
                     !datasetId ||
-                    !target ||
+                    (isSupervisedTask && !target) ||
                     !isMLTaskSupported)
                 }>
                 {training ? (
@@ -992,9 +1415,13 @@ export default function WorkspacePage({
                 )}
 
                 {training
-                  ? "Training model..."
+                  ? isUnsupervisedTask
+                    ? "Running analysis..."
+                    : "Training model..."
                   : service === "ML"
-                    ? "Train model"
+                    ? isUnsupervisedTask
+                      ? "Run analysis"
+                      : "Train model"
                     : service === "AI"
                       ? "Run assistant"
                       : "Configure & continue"}
@@ -1017,11 +1444,12 @@ export default function WorkspacePage({
 
             <p className="mt-3 text-[10px] leading-5 text-slate-500">
               {service === "ML"
-                ? "Training sends the selected dataset rows to your Python ML service through the API. Use small datasets for this synchronous workflow."
+                ? "Training and analysis requests send the selected dataset to your Python ML service through the API. Use small datasets for this synchronous workflow."
                 : "Preview only · this service's execution endpoint is not connected yet."}
             </p>
           </section>
 
+          {/* Dataset preview */}
           <section className="panel p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
@@ -1095,6 +1523,7 @@ export default function WorkspacePage({
             )}
           </section>
 
+          {/* Supervised model results */}
           {trainingResult?.result && (
             <section className="panel p-5 sm:p-6">
               <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-start">
@@ -1146,6 +1575,102 @@ export default function WorkspacePage({
                 </p>
               )}
 
+              {/* Cross-validation results */}
+              {trainingResult.result.cross_validation && (
+                <div className="mt-6 border-t border-slate-800 pt-5">
+                  <div className="mb-4">
+                    <h3 className="font-semibold text-white">
+                      Cross-Validation Results
+                    </h3>
+
+                    <p className="mt-1 text-xs text-slate-400">
+                      Model performance across multiple validation folds
+                    </p>
+                  </div>
+
+                  <div className="mb-4 grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">
+                        Validation status
+                      </p>
+                      <p className="mt-2 font-semibold capitalize text-emerald-300">
+                        {trainingResult.result.cross_validation.status}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">Number of folds</p>
+                      <p className="mt-2 text-2xl font-bold text-white">
+                        {trainingResult.result.cross_validation.folds ?? "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {Object.entries(
+                    trainingResult.result.cross_validation.metrics ?? {},
+                  ).length > 0 && (
+                    <div className="space-y-3">
+                      {Object.entries(
+                        trainingResult.result.cross_validation.metrics ?? {},
+                      ).map(([name, metric]) => {
+                        const foldScores = Array.isArray(metric.scores)
+                          ? metric.scores
+                          : [];
+
+                        return (
+                          <div
+                            key={name}
+                            className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                            <h4 className="mb-3 text-sm font-semibold text-white">
+                              {formatMetricName(name)}
+                            </h4>
+
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                              <div>
+                                <p className="text-xs text-slate-500">Mean</p>
+                                <p className="mt-1 font-semibold text-emerald-300">
+                                  {metric.mean.toFixed(4)}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-xs text-slate-500">
+                                  Standard deviation
+                                </p>
+                                <p className="mt-1 font-semibold text-white">
+                                  {metric.std.toFixed(4)}
+                                </p>
+                              </div>
+
+                              <div>
+                                <p className="text-xs text-slate-500">
+                                  Fold scores
+                                </p>
+                                <p className="mt-1 font-semibold text-white">
+                                  {foldScores.length}
+                                </p>
+                              </div>
+                            </div>
+
+                            {foldScores.length > 0 && (
+                              <div className="mt-4 flex flex-wrap gap-2">
+                                {foldScores.map((score, index) => (
+                                  <span
+                                    key={index}
+                                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-slate-300">
+                                    Fold {index + 1}: {score.toFixed(4)}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="mt-5 grid grid-cols-3 gap-3 border-t border-slate-800 pt-4 text-center">
                 <div>
                   <p className="text-lg font-semibold text-white">
@@ -1194,8 +1719,314 @@ export default function WorkspacePage({
               ) : null}
             </section>
           )}
+
+          {/* Unsupervised analysis results */}
+          {unsupervisedData && (
+            <section className="panel p-5 sm:p-6">
+              <div className="mb-5">
+                <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-[10px] font-semibold text-emerald-300">
+                  <Check size={12} />
+                  Analysis completed
+                </div>
+
+                <h2 className="font-semibold text-white">{task} results</h2>
+
+                <p className="mt-1 text-xs text-slate-400">
+                  Algorithm: {unsupervisedData.algorithm}
+                </p>
+
+                <p className="mt-1 text-[10px] text-slate-500">
+                  Dataset ID: {unsupervisedResult.dataset_id}
+                </p>
+              </div>
+
+              {/* Common result information */}
+              <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                  <p className="text-xs text-slate-400">Algorithm</p>
+                  <p className="mt-2 break-words text-sm font-semibold text-white">
+                    {formatMetricName(unsupervisedData.algorithm)}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                  <p className="text-xs text-slate-400">Total rows</p>
+                  <p className="mt-2 text-2xl font-bold text-emerald-300">
+                    {unsupervisedData.total_rows}
+                  </p>
+                </div>
+              </div>
+
+              {/* Clustering results */}
+              {isClusteringTask && (
+                <>
+                  <h3 className="mb-3 text-sm font-semibold text-white">
+                    Clustering metrics
+                  </h3>
+
+                  <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">Clusters found</p>
+                      <p className="mt-2 text-2xl font-bold text-emerald-300">
+                        {unsupervisedData.cluster_count ?? "—"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">Noise points</p>
+                      <p className="mt-2 text-2xl font-bold text-white">
+                        {unsupervisedData.noise_points ?? "—"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">Silhouette score</p>
+                      <p className="mt-2 text-2xl font-bold text-white">
+                        {formatUnsupervisedValue(
+                          unsupervisedData.silhouette_score,
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  {Object.keys(unsupervisedData.metrics ?? {}).length > 0 && (
+                    <>
+                      <h3 className="mb-3 text-sm font-semibold text-white">
+                        Additional metrics
+                      </h3>
+
+                      <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                        {Object.entries(unsupervisedData.metrics ?? {}).map(
+                          ([name, value]) => (
+                            <div
+                              key={name}
+                              className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                              <p className="text-xs text-slate-400">
+                                {formatMetricName(name)}
+                              </p>
+                              <p className="mt-2 text-lg font-semibold text-white">
+                                {formatUnsupervisedValue(value)}
+                              </p>
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+
+              {/* Dimensionality reduction results */}
+              {isDimensionalityReductionTask && (
+                <>
+                  <h3 className="mb-3 text-sm font-semibold text-white">
+                    Dimensionality reduction results
+                  </h3>
+
+                  <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">
+                        Components generated
+                      </p>
+                      <p className="mt-2 text-2xl font-bold text-emerald-300">
+                        {unsupervisedData.n_components ?? "—"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">Rows transformed</p>
+                      <p className="mt-2 text-2xl font-bold text-white">
+                        {unsupervisedData.rows?.length ?? "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {unsupervisedData.explained_variance_ratio && (
+                    <div className="mb-5 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <h3 className="mb-3 text-xs font-semibold text-white">
+                        Explained variance ratio
+                      </h3>
+
+                      <div className="space-y-3">
+                        {unsupervisedData.explained_variance_ratio.map(
+                          (ratio, index) => (
+                            <div key={index}>
+                              <div className="mb-1 flex justify-between text-xs">
+                                <span className="text-slate-400">
+                                  Component {index + 1}
+                                </span>
+                                <span className="font-medium text-emerald-300">
+                                  {formatUnsupervisedValue(ratio)}
+                                </span>
+                              </div>
+
+                              <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                                <div
+                                  className="h-full rounded-full bg-indigo-400"
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, ratio * 100))}%`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {unsupervisedData.rows &&
+                    unsupervisedData.rows.length > 0 && (
+                      <div className="overflow-x-auto rounded-xl border border-slate-800">
+                        <div className="border-b border-slate-800 px-4 py-3">
+                          <h3 className="text-xs font-semibold text-white">
+                            Transformed data preview
+                          </h3>
+                          <p className="mt-1 text-[10px] text-slate-500">
+                            Showing up to 100 transformed rows
+                          </p>
+                        </div>
+
+                        <table className="data-table min-w-full">
+                          <thead>
+                            <tr>
+                              <th>Row index</th>
+                              {Array.from(
+                                {
+                                  length:
+                                    unsupervisedData.n_components ??
+                                    unsupervisedData.rows[0].components.length,
+                                },
+                                (_, index) => (
+                                  <th key={index}>Component {index + 1}</th>
+                                ),
+                              )}
+                            </tr>
+                          </thead>
+
+                          <tbody>
+                            {unsupervisedData.rows.slice(0, 100).map((row) => (
+                              <tr key={row.row_index}>
+                                <td>{row.row_index}</td>
+                                {row.components.map((component, index) => (
+                                  <td key={index}>
+                                    {formatUnsupervisedValue(component)}
+                                  </td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                </>
+              )}
+
+              {/* Anomaly detection results */}
+              {isAnomalyDetectionTask && (
+                <>
+                  <h3 className="mb-3 text-sm font-semibold text-white">
+                    Anomaly detection results
+                  </h3>
+
+                  <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">Normal records</p>
+                      <p className="mt-2 text-2xl font-bold text-emerald-300">
+                        {unsupervisedData.normal_count ?? "—"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">Anomalies found</p>
+                      <p className="mt-2 text-2xl font-bold text-rose-300">
+                        {unsupervisedData.anomaly_count ?? "—"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                      <p className="text-xs text-slate-400">
+                        Contamination setting
+                      </p>
+                      <p className="mt-2 text-lg font-semibold text-white">
+                        {unsupervisedData.contamination !== undefined
+                          ? `${(unsupervisedData.contamination * 100).toFixed(2)}%`
+                          : "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {unsupervisedData.anomaly_indices &&
+                    unsupervisedData.anomaly_indices.length > 0 && (
+                      <div className="mb-5 rounded-xl border border-rose-500/20 bg-rose-500/5 p-4">
+                        <h3 className="text-xs font-semibold text-rose-200">
+                          Anomaly row indices
+                        </h3>
+
+                        <p className="mt-2 break-words text-xs leading-6 text-slate-300">
+                          {unsupervisedData.anomaly_indices
+                            .slice(0, 100)
+                            .join(", ")}
+                        </p>
+
+                        {unsupervisedData.anomaly_indices.length > 100 && (
+                          <p className="mt-2 text-[10px] text-slate-500">
+                            Showing first 100 of{" "}
+                            {unsupervisedData.anomaly_indices.length} anomaly
+                            indices.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                </>
+              )}
+
+              {/* Generic assignments table for clustering and anomaly detection */}
+              {unsupervisedData.assignments &&
+                unsupervisedData.assignments.length > 0 && (
+                  <div className="overflow-x-auto rounded-xl border border-slate-800">
+                    <div className="border-b border-slate-800 px-4 py-3">
+                      <h3 className="text-xs font-semibold text-white">
+                        {isClusteringTask
+                          ? "Cluster assignments"
+                          : "Anomaly assignments"}
+                      </h3>
+
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        Showing up to 100 records
+                      </p>
+                    </div>
+
+                    <table className="data-table min-w-full">
+                      <thead>
+                        <tr>
+                          {assignmentColumns.map((column) => (
+                            <th key={column}>{formatMetricName(column)}</th>
+                          ))}
+                        </tr>
+                      </thead>
+
+                      <tbody>
+                        {unsupervisedData.assignments
+                          .slice(0, 100)
+                          .map((assignment, index) => (
+                            <tr key={index}>
+                              {assignmentColumns.map((column) => (
+                                <td key={column}>
+                                  {formatUnsupervisedValue(assignment[column])}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+            </section>
+          )}
         </div>
 
+        {/* Right-side workflow information */}
         <div className="space-y-5">
           <section className="panel p-5">
             <div className="mb-4 flex items-center gap-2">
@@ -1218,26 +2049,40 @@ export default function WorkspacePage({
                 },
                 { label: "Task", value: task },
                 {
-                  label: "Model",
+                  label: "Algorithm",
                   value:
-                    service === "ML" ? "Selected by Python service" : algorithm,
+                    service !== "ML"
+                      ? algorithm
+                      : isSupervisedTask
+                        ? "Selected by Python service"
+                        : algorithm,
                 },
                 {
                   label: "Model version",
-                  value: selectedSourceModel
-                    ? `Continue v${selectedSourceModel.version} → v${selectedSourceModel.version + 1}`
-                    : "New model · v1",
+                  value:
+                    service !== "ML"
+                      ? "Not applicable"
+                      : !isSupervisedTask
+                        ? "Not applicable"
+                        : selectedSourceModel
+                          ? `Continue v${selectedSourceModel.version ?? 1} → v${(selectedSourceModel.version ?? 1) + 1}`
+                          : "New model · v1",
                 },
                 {
                   label: "Target",
                   value:
-                    service === "ML"
-                      ? target || "Not selected"
-                      : "Not applicable",
+                    service !== "ML"
+                      ? "Not applicable"
+                      : isSupervisedTask
+                        ? target || "Not selected"
+                        : "Not applicable",
                 },
                 {
                   label: "Test split",
-                  value: service === "ML" ? `${testSize}%` : "Not applicable",
+                  value:
+                    service === "ML" && isSupervisedTask
+                      ? `${testSize}%`
+                      : "Not applicable",
                 },
               ].map((item) => (
                 <div
@@ -1261,7 +2106,9 @@ export default function WorkspacePage({
 
                 <p className="text-[11px] leading-5 text-slate-300">
                   {service === "ML"
-                    ? "Your training configuration is sent to the API. The backend must verify organization access and dataset ownership before reading the file."
+                    ? isSupervisedTask
+                      ? "Your training configuration is sent to the API. The backend must verify organization access and dataset ownership before reading the file."
+                      : "Your unsupervised analysis configuration is sent to the Python service. No supervised model version is created for this operation."
                     : "Your configuration is ready for review. Connect the service execution endpoint to run this workflow."}
                 </p>
               </div>
@@ -1273,33 +2120,39 @@ export default function WorkspacePage({
               <h2 className="font-semibold text-white">Pipeline progress</h2>
 
               <span className="text-[10px] text-slate-500">
-                {trainingResult ? "3 / 3" : training ? "2 / 3" : "0 / 3"}
+                {hasExecutionResult ? "3 / 3" : training ? "2 / 3" : "0 / 3"}
               </span>
             </div>
 
             {[
               {
                 label: "Data validation",
-                description: trainingResult
+                description: hasExecutionResult
                   ? "Completed"
                   : "Checks run by the API",
               },
               {
                 label: "Feature preparation",
-                description: trainingResult
+                description: hasExecutionResult
                   ? "Completed"
                   : "Handled by the Python pipeline",
               },
               {
-                label: "Model execution",
-                description: trainingResult
-                  ? "Evaluation results returned"
+                label: isUnsupervisedTask
+                  ? "Analysis execution"
+                  : "Model execution",
+                description: hasExecutionResult
+                  ? isUnsupervisedTask
+                    ? "Analysis results returned"
+                    : "Evaluation results returned"
                   : training
-                    ? "Training in progress"
+                    ? isUnsupervisedTask
+                      ? "Analysis in progress"
+                      : "Training in progress"
                     : "Waiting to start",
               },
             ].map((item, index) => {
-              const completed = Boolean(trainingResult);
+              const completed = hasExecutionResult;
               const current = training && index === 2;
 
               return (
