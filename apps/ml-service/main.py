@@ -1,4 +1,3 @@
-
 import os
 import re
 from typing import Any, Literal
@@ -11,7 +10,10 @@ from pydantic import BaseModel, Field
 
 from api.routes.ml_routes import router as ml_router
 from api.routes.unsupervised_routes import router as unsupervised_router
+from api.routes.data_cleaning_routes import router as data_cleaning_router
+from api.routes.chatbot_routes import router as chatbot_router
 from machineLearning.registry import get_algorithms
+from powerbi.routes import router as powerbi_router
 
 from service.csv_corrector.corrector import correct_csv
 from service.csv_corrector.csv_checker import check_csv
@@ -27,7 +29,7 @@ from service.ml_training_service import (
     get_model_schema,
     get_model_artifact_status,
 )
-from api.routes.data_cleaning_routes import router as data_cleaning_router
+
 # --------------------------------------------------
 # FastAPI Application
 # --------------------------------------------------
@@ -45,6 +47,8 @@ app = FastAPI(
 app.include_router(ml_router, prefix="/ml")
 app.include_router(unsupervised_router, prefix="/unsupervised")
 app.include_router(data_cleaning_router)
+app.include_router(chatbot_router, prefix="/api")
+app.include_router(powerbi_router)
 # --------------------------------------------------
 # CORS Configuration
 # --------------------------------------------------

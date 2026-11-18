@@ -8,6 +8,22 @@ export interface PythonDataCleaningOptions {
   removeEmptyRows?: boolean;
   removeEmptyColumns?: boolean;
   missingStrategies?: Record<string, unknown>;
+  columnFilters?: Array<{
+    id?: string;
+    column: string;
+    operator:
+      | "equals"
+      | "not_equals"
+      | "contains"
+      | "not_contains"
+      | "greater_than"
+      | "greater_than_or_equal"
+      | "less_than"
+      | "less_than_or_equal"
+      | "is_empty"
+      | "is_not_empty";
+    value?: string;
+  }>;
 }
 
 export interface PythonDataCleaningResponse {
@@ -29,9 +45,7 @@ const mlServiceUrl = (
   process.env.ML_SERVICE_URL ?? "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
-const timeoutMs = Number(
-  process.env.ML_SERVICE_TIMEOUT_MS ?? 120000,
-);
+const timeoutMs = Number(process.env.ML_SERVICE_TIMEOUT_MS ?? 120000);
 
 export async function cleanCsvWithPython(
   csvBuffer: Buffer,
@@ -49,17 +63,16 @@ export async function cleanCsvWithPython(
   form.append("options", JSON.stringify(options));
 
   try {
-    const response =
-      await axios.post<PythonDataCleaningResponse>(
-        `${mlServiceUrl}/data-cleaning/process`,
-        form,
-        {
-          headers: form.getHeaders(),
-          timeout: timeoutMs,
-          maxBodyLength: Infinity,
-          maxContentLength: Infinity,
-        },
-      );
+    const response = await axios.post<PythonDataCleaningResponse>(
+      `${mlServiceUrl}/data-cleaning/process`,
+      form,
+      {
+        headers: form.getHeaders(),
+        timeout: timeoutMs,
+        maxBodyLength: Infinity,
+        maxContentLength: Infinity,
+      },
+    );
 
     return response.data;
   } catch (error: unknown) {
@@ -68,10 +81,7 @@ export async function cleanCsvWithPython(
         throw new Error("The Python ML service is unavailable.");
       }
 
-      if (
-        error.code === "ECONNABORTED" ||
-        error.code === "ETIMEDOUT"
-      ) {
+      if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
         throw new Error("Data cleaning timed out.");
       }
 

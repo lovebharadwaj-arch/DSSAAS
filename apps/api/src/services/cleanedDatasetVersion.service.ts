@@ -1,10 +1,14 @@
-import { parse } from "csv-parse/sync";
+import {
+  cleanCsvWithPython,
+  type PythonDataCleaningOptions,
+} from "./dataCleaningPython.service.ts";
+
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pool } from "../config/postragesql.ts";
 
-export interface SaveCleanedDatasetOptions {
+export interface SaveCleanedDatasetOptions extends PythonDataCleaningOptions {
   removeDuplicates: boolean;
   missingValues: "keep" | "drop_rows" | "fill_empty";
   trimWhitespace?: boolean;
@@ -25,94 +29,13 @@ interface DatasetVersionRow {
   created_at: string;
 }
 
-function stringifyCsv(records: string[][]): string {
-  return (
-    records
-      .map((row) =>
-        row
-          .map((value) => {
-            const escaped = value.replace(/"/g, '""');
-
-            return /[",\r\n]/.test(escaped) ? `"${escaped}"` : escaped;
-          })
-          .join(","),
-      )
-      .join("\r\n") + "\r\n"
-  );
-}
-
-function cleanRows(
-  columns: string[],
-  rows: string[][],
-  options: SaveCleanedDatasetOptions,
-): { columns: string[]; rows: string[][] } {
-  let cleanedColumns = [...columns];
-  let cleaned = rows.map((row) => [...row]);
-
-  // 1. Trim leading and trailing whitespace.
-  if (options.trimWhitespace) {
-    cleaned = cleaned.map((row) => row.map((value) => value.trim()));
-  }
-
-  // 2. Remove rows where every cell is empty.
-  if (options.removeEmptyRows) {
-    cleaned = cleaned.filter((row) => row.some((value) => value.trim() !== ""));
-  }
-
-  // 3. Remove columns where every data cell is empty.
-  if (options.removeEmptyColumns && cleaned.length > 0) {
-    const columnsToKeep = cleanedColumns
-      .map((_, index) => index)
-      .filter((index) => cleaned.some((row) => row[index].trim() !== ""));
-
-    if (columnsToKeep.length === 0) {
-      throw new Error("NO_COLUMNS_REMAIN");
-    }
-
-    cleanedColumns = columnsToKeep.map((index) => cleanedColumns[index]);
-
-    cleaned = cleaned.map((row) => columnsToKeep.map((index) => row[index]));
-  }
-
-  // 4. Handle missing values.
-  if (options.missingValues === "drop_rows") {
-    cleaned = cleaned.filter((row) =>
-      row.every((value) => value.trim() !== ""),
-    );
-  } else if (options.missingValues === "fill_empty") {
-    cleaned = cleaned.map((row) =>
-      row.map((value) => (value.trim() === "" ? "N/A" : value)),
-    );
-  }
-
-  // 5. Remove duplicate rows.
-  if (options.removeDuplicates) {
-    const seen = new Set<string>();
-
-    cleaned = cleaned.filter((row) => {
-      const key = JSON.stringify(row.map((value) => value.trim()));
-
-      if (seen.has(key)) {
-        return false;
-      }
-
-      seen.add(key);
-      return true;
-    });
-  }
-
-  return {
-    columns: cleanedColumns,
-    rows: cleaned,
-  };
-}
-
 export async function saveCleanedDatasetVersion(
   organizationId: string,
   datasetId: string,
   userId: string,
   options: SaveCleanedDatasetOptions,
 ) {
+  // 1. Verify dataset ownership.
   const original = await pool.query<{ storage_key: string }>(
     `SELECT storage_key
      FROM public.datasets
@@ -126,47 +49,59 @@ export async function saveCleanedDatasetVersion(
     throw new Error("DATASET_NOT_FOUND");
   }
 
+  const originalStorageKey = original.rows[0].storage_key;
+
+  if (!originalStorageKey) {
+    throw new Error("DATASET_FILE_NOT_FOUND");
+  }
+
+  // 2. Resolve the original CSV file.
   const originalPath = path.join(
     process.cwd(),
     "uploads",
     "datasets",
-    path.basename(original.rows[0].storage_key),
+    path.basename(originalStorageKey),
   );
 
-  const csvText = await fs.readFile(originalPath, "utf8");
+  let csvBuffer: Buffer;
 
-  const records = parse(csvText, {
-    bom: true,
-    skip_empty_lines: true,
-    relax_column_count: false,
-    max_record_size: 1024 * 1024,
-  }) as string[][];
+  try {
+    csvBuffer = await fs.readFile(originalPath);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
 
-  if (records.length === 0 || records[0].length === 0) {
-    throw new Error("EMPTY_CSV");
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      throw new Error("DATASET_FILE_NOT_FOUND");
+    }
+
+    throw error;
   }
 
-  const columns = records[0].map((column) => column.trim());
+  // 3. Send the original CSV to Python.
+  const pythonResult = await cleanCsvWithPython(
+    csvBuffer,
+    path.basename(originalStorageKey),
+    {
+      removeDuplicates: options.removeDuplicates,
+      missingValues: options.missingValues,
+      trimWhitespace: options.trimWhitespace ?? true,
+      removeEmptyRows: options.removeEmptyRows ?? false,
+      removeEmptyColumns: options.removeEmptyColumns ?? false,
+      missingStrategies: options.missingStrategies ?? {},
+      columnFilters: options.columnFilters ?? [],
+    },
+  );
 
-  if (
-    columns.some((column) => !column) ||
-    new Set(columns).size !== columns.length
-  ) {
-    throw new Error("INVALID_CSV");
+  if (!pythonResult.success || !pythonResult.cleaned_csv) {
+    throw new Error("PYTHON_CLEANING_FAILED");
   }
 
-  const rows = records.slice(1);
+  // 4. Use Python's cleaned CSV and metadata.
+  const cleanedCsv = pythonResult.cleaned_csv;
+  const cleanedColumns = pythonResult.columns;
+  const originalRowCount = pythonResult.original_rows;
+  const cleanedRowCount = pythonResult.cleaned_rows;
 
-  if (rows.some((row) => row.length !== columns.length)) {
-    throw new Error("INVALID_CSV");
-  }
-
-  const cleaned = cleanRows(columns, rows, options);
-
-  const cleanedRows = cleaned.rows;
-  const cleanedColumns = cleaned.columns;
-
-  const cleanedCsv = stringifyCsv([cleanedColumns, ...cleanedRows]);
   const fileName = `${randomUUID()}.csv`;
   const storageKey = `local/datasets/${fileName}`;
 
@@ -189,8 +124,7 @@ export async function saveCleanedDatasetVersion(
     await client.query("BEGIN");
     transactionStarted = true;
 
-    // Lock the dataset row so concurrent saves serialize
-    // version-number allocation for this dataset.
+    // 5. Lock the dataset row so concurrent saves serialize.
     const dataset = await client.query(
       `SELECT id
        FROM public.datasets
@@ -205,6 +139,7 @@ export async function saveCleanedDatasetVersion(
       throw new Error("DATASET_NOT_FOUND");
     }
 
+    // 6. Calculate the next version number.
     const versionResult = await client.query<{ next_version: number }>(
       `SELECT COALESCE(MAX(version_number), 0) + 1 AS next_version
        FROM public.dataset_versions
@@ -216,6 +151,7 @@ export async function saveCleanedDatasetVersion(
 
     const fileSizeBytes = Buffer.byteLength(cleanedCsv, "utf8");
 
+    // 7. Register the new cleaned dataset version.
     const inserted = await client.query<DatasetVersionRow>(
       `INSERT INTO public.dataset_versions (
          organization_id,
@@ -243,7 +179,7 @@ export async function saveCleanedDatasetVersion(
         fileSizeBytes,
         JSON.stringify({
           columns: cleanedColumns,
-          rowCount: cleanedRows.length,
+          rowCount: cleanedRowCount,
         }),
         userId,
       ],
@@ -254,9 +190,10 @@ export async function saveCleanedDatasetVersion(
 
     return {
       ...inserted.rows[0],
-      originalRowCount: rows.length,
-      cleanedRowCount: cleanedRows.length,
-      rowsRemoved: rows.length - cleanedRows.length,
+      originalRowCount,
+      cleanedRowCount,
+      rowsRemoved: originalRowCount - cleanedRowCount,
+      duplicatesRemoved: pythonResult.duplicates_removed,
     };
   } catch (error) {
     if (transactionStarted) {

@@ -2,12 +2,49 @@ import { apiRequest } from "../lib/api";
 
 export type MissingValueStrategy = "keep" | "drop_rows" | "fill_empty";
 
+export type ColumnMissingAction =
+  | "keep"
+  | "drop_rows"
+  | "mean"
+  | "median"
+  | "mode"
+  | "constant"
+  | "custom";
+
+export interface ColumnMissingStrategy {
+  action: ColumnMissingAction;
+  value?: string | number;
+}
+
+export type MissingStrategies = Record<string, ColumnMissingStrategy>;
+
+export type ColumnFilterOperator =
+  | "equals"
+  | "not_equals"
+  | "contains"
+  | "not_contains"
+  | "greater_than"
+  | "greater_than_or_equal"
+  | "less_than"
+  | "less_than_or_equal"
+  | "is_empty"
+  | "is_not_empty";
+
+export interface ColumnFilter {
+  id: string;
+  column: string;
+  operator: ColumnFilterOperator;
+  value?: string;
+}
+
 export interface CleaningOptions {
   removeDuplicates: boolean;
   missingValues: MissingValueStrategy;
   trimWhitespace?: boolean;
   removeEmptyRows: boolean;
   removeEmptyColumns?: boolean;
+  missingStrategies?: MissingStrategies;
+  columnFilters?: ColumnFilter[];
 }
 
 export interface CleaningPreview {
@@ -37,6 +74,7 @@ export interface SavedCleanedVersion {
   originalRowCount: number;
   cleanedRowCount: number;
   rowsRemoved: number;
+  duplicatesRemoved?: number;
 }
 
 export interface SaveCleanedVersionResponse {

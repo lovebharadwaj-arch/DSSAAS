@@ -14,6 +14,7 @@ import {
   Network,
   Play,
   ScanSearch,
+  Send,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -21,6 +22,10 @@ import {
 
 import { useEffect, useMemo, useState } from "react";
 
+import {
+  sendChatMessage,
+  type ChatMessage,
+} from "../../service/chatbotService";
 import {
   getDatasetPreview,
   getDatasets,
@@ -894,6 +899,61 @@ export default function WorkspacePage({
     }
   }
 
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
+    {
+      role: "assistant",
+      content:
+        "Hi, I’m your DSSAAS data assistant. Tell me what you want to analyze or ask for a workflow recommendation.",
+    },
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatSuggestions, setChatSuggestions] = useState<string[]>([
+    "Assess dataset readiness",
+    "Recommend a workflow",
+  ]);
+  const [chatLoading, setChatLoading] = useState(false);
+
+  async function handleSendChat(messageText?: string) {
+    const message = (messageText ?? chatInput).trim();
+
+    if (!message || chatLoading) return;
+
+    setChatLoading(true);
+    setError("");
+    setNotice("");
+
+    const nextMessages: ChatMessage[] = [
+      ...chatMessages,
+      { role: "user", content: message },
+    ];
+
+    setChatMessages(nextMessages);
+    setChatInput("");
+
+    try {
+      const response = await sendChatMessage(message, nextMessages, {
+        task,
+        datasetId: selectedDataset?.id,
+        datasetName: selectedDataset?.name,
+        organizationId,
+      });
+
+      setChatMessages([
+        ...nextMessages,
+        { role: "assistant", content: response.reply },
+      ]);
+      setChatSuggestions(response.suggestions ?? []);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to reach the AI assistant.",
+      );
+    } finally {
+      setChatLoading(false);
+    }
+  }
+
   function handlePrimaryAction() {
     if (service === "ML") {
       if (isUnsupervisedTask) {
@@ -902,6 +962,11 @@ export default function WorkspacePage({
         void handleTrainModel();
       }
 
+      return;
+    }
+
+    if (service === "AI") {
+      void handleSendChat();
       return;
     }
 
@@ -2203,6 +2268,92 @@ export default function WorkspacePage({
           </section>
         </div>
       </div>
+
+      {service === "AI" && (
+        <section className="panel p-5 sm:p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.16em] text-emerald-300">
+                <Sparkles size={13} /> DSSAAS Assistant
+              </div>
+              <h2 className="font-semibold text-white">AI Playground</h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Chat with the FastAPI assistant for workflow and data guidance
+              </p>
+            </div>
+            <span className="status-pill status-ready">
+              <span className="status-dot" /> API connected
+            </span>
+          </div>
+
+          <div className="mb-4 max-h-[320px] space-y-3 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/40 p-4">
+            {chatMessages.map((message, index) => (
+              <div
+                key={`${message.role}-${index}`}
+                className={cx(
+                  "flex",
+                  message.role === "user" ? "justify-end" : "justify-start",
+                )}>
+                <div
+                  className={cx(
+                    "max-w-[85%] rounded-xl px-4 py-3 text-xs leading-5",
+                    message.role === "user"
+                      ? "bg-indigo-500/25 text-indigo-50"
+                      : "border border-slate-800 bg-slate-900 text-slate-200",
+                  )}>
+                  {message.content}
+                </div>
+              </div>
+            ))}
+            {chatLoading && (
+              <div className="flex justify-start">
+                <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3 text-xs text-slate-400">
+                  <LoaderCircle size={13} className="animate-spin" />{" "}
+                  Thinking...
+                </div>
+              </div>
+            )}
+          </div>
+
+          {chatSuggestions.length > 0 && (
+            <div className="mb-3 flex flex-wrap gap-2">
+              {chatSuggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => void handleSendChat(suggestion)}
+                  disabled={chatLoading}
+                  className="rounded-full border border-slate-700 bg-slate-900 px-3 py-1.5 text-[10px] text-slate-300 hover:border-indigo-400/50 hover:text-white disabled:opacity-50">
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <form
+            className="flex gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleSendChat();
+            }}>
+            <input
+              className="form-input"
+              value={chatInput}
+              maxLength={4000}
+              onChange={(event) => setChatInput(event.target.value)}
+              placeholder="Ask about data quality, model selection, or results..."
+              disabled={chatLoading}
+            />
+            <button
+              type="submit"
+              className="primary-button shrink-0 px-4"
+              disabled={!chatInput.trim() || chatLoading}
+              aria-label="Send message">
+              <Send size={14} />
+            </button>
+          </form>
+        </section>
+      )}
     </>
   );
 }

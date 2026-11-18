@@ -375,9 +375,9 @@ body {
 }
 .app-main {
   display: flex;
-  flex: 1;
-  min-width: 0;
   flex-direction: column;
+  width: 100%;
+  overflow-x: hidden;
 }
 .topbar {
   position: sticky;

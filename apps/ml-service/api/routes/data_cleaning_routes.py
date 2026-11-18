@@ -1,4 +1,3 @@
-
 import json
 from io import BytesIO
 
@@ -13,6 +12,82 @@ router = APIRouter(
     prefix="/data-cleaning",
     tags=["Data Cleaning"],
 )
+
+
+def apply_column_filters(
+    df: pd.DataFrame,
+    filters: list[dict],
+) -> tuple[pd.DataFrame, dict]:
+    result = df.copy()
+    applied = []
+
+    for column_filter in filters:
+        if not isinstance(column_filter, dict):
+            raise ValueError("Each column filter must be an object.")
+
+        column = column_filter.get("column")
+        operator = column_filter.get("operator")
+        value = str(column_filter.get("value", ""))
+
+        if not isinstance(column, str) or column not in result.columns:
+            raise ValueError(f"Unknown filter column: {column}")
+
+        if not isinstance(operator, str):
+            raise ValueError("A filter operator is required.")
+
+        series = result[column]
+        normalized = series.astype("string").str.strip()
+
+        if operator == "is_empty":
+            mask = series.isna() | normalized.eq("")
+        elif operator == "is_not_empty":
+            mask = series.notna() & normalized.ne("")
+        elif not value:
+            raise ValueError(f"A value is required for the {operator} filter.")
+        elif operator == "equals":
+            mask = normalized.str.casefold().eq(value.strip().casefold())
+        elif operator == "not_equals":
+            mask = normalized.isna() | ~normalized.str.casefold().eq(value.strip().casefold())
+        elif operator == "contains":
+            mask = normalized.str.contains(value, case=False, na=False, regex=False)
+        elif operator == "not_contains":
+            mask = normalized.isna() | ~normalized.str.contains(value, case=False, na=False, regex=False)
+        elif operator in {
+            "greater_than",
+            "greater_than_or_equal",
+            "less_than",
+            "less_than_or_equal",
+        }:
+            numeric_series = pd.to_numeric(series, errors="coerce")
+            numeric_value = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
+
+            if pd.isna(numeric_value):
+                raise ValueError(f"Numeric filter value is invalid: {value}")
+
+            if operator == "greater_than":
+                mask = numeric_series.gt(numeric_value)
+            elif operator == "greater_than_or_equal":
+                mask = numeric_series.ge(numeric_value)
+            elif operator == "less_than":
+                mask = numeric_series.lt(numeric_value)
+            else:
+                mask = numeric_series.le(numeric_value)
+        else:
+            raise ValueError(f"Unsupported filter operator: {operator}")
+
+        before = len(result)
+        result = result.loc[mask].reset_index(drop=True)
+        applied.append({
+            "column": column,
+            "operator": operator,
+            "value": value,
+            "rows_removed": before - len(result),
+        })
+
+    return result, {
+        "filters_applied": len(applied),
+        "actions": applied,
+    }
 
 
 @router.post("/process")
@@ -139,6 +214,22 @@ async def clean_dataset(
             ),
             missing_strategies=missing_strategies,
         )
+
+        column_filters = cleaning_options.get("columnFilters") or []
+
+        if not isinstance(column_filters, list):
+            raise ValueError("Column filters must be a list.")
+
+        cleaned_df, filter_report = apply_column_filters(
+            cleaned_df,
+            column_filters,
+        )
+
+        if filter_report["filters_applied"]:
+            report.setdefault("operations", []).append({
+                "operation": "apply_column_filters",
+                **filter_report,
+            })
 
         # Extract operation reports.
         operations = report.get("operations", [])

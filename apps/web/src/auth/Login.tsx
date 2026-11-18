@@ -73,13 +73,14 @@ const Login = () => {
         <div className="w-full max-w-md">
           <div className="mb-8">
             <p className="mb-3 text-sm font-semibold uppercase tracking-[0.24em] text-emerald-700">
-              Welcome back
+              Data Science as a Service
             </p>
             <h1 className="text-4xl font-black tracking-tight text-slate-900">
-              Log in
+              Welcome back
             </h1>
             <p className="mt-2 text-sm text-slate-500">
-              Login to your account and continue your journey.
+              Sign in to prepare data, train models, generate reports, and build
+              insights.
             </p>
           </div>
 
@@ -87,7 +88,7 @@ const Login = () => {
             onSubmit={handleSubmit}
             className="rounded-[26px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <Input
-              label="Email"
+              label="Email address"
               type="email"
               id="email"
               name="email"
@@ -131,7 +132,7 @@ const Login = () => {
               variant="primary"
               className="w-full"
               disabled={loading}>
-              {loading ? "Logging in..." : "Log In"}
+              {loading ? "Logging in..." : "Sign In to Workspace"}
             </Button>
 
             <p className="mt-6 text-center text-sm text-slate-500">
@@ -152,24 +153,24 @@ const Login = () => {
             Welcome
           </p>
           <h1 className="text-5xl font-black leading-tight tracking-tight">
-            Our site for
-            <span className="mt-2 block text-emerald-100">
-              shopping brands ✨
-            </span>
+            Data Science as a Service
+            <span className="mt-2 block text-emerald-100">capabilities ✨</span>
           </h1>
           <p className="mt-6 text-lg leading-8 text-emerald-50">
-            Welcome to a place where simple ideas become beautiful experiences.
-            Login and discover what we have for you.
+            Welcome to a platform where data is transformed into actionable
+            insights. Login and harness the power of data science.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            {["✨ Beautiful", "🚀 Brands", "💙 Simple"].map((item) => (
-              <span
-                key={item}
-                className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur-sm">
-                {item}
-              </span>
-            ))}
+            {["🔍 Explore Data", "📊 Analyze Trends", "🤖 Build Models"].map(
+              (item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+                  {item}
+                </span>
+              ),
+            )}
           </div>
         </div>
       </section>

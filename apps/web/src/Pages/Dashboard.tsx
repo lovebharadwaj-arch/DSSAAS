@@ -1,6 +1,7 @@
+import { useEffect, useMemo, useState } from "react";
+
 import {
   ArrowRight,
-  BarChart3,
   BrainCircuit,
   Database,
   FileCheck2,
@@ -14,6 +15,13 @@ import { Activity } from "react";
 import MiniChart from "../component/dashboard/MiniChart";
 import PageHeader from "../component/dashboard/PageHeader";
 import StatCard from "../component/dashboard/StatCard";
+import { listDatasets, type DatasetRecord } from "../service/datasetService";
+import {
+  listModels,
+  listTrainingJobs,
+  type MLModelSummary,
+  type TrainingJobSummary,
+} from "../service/mlTrainingService";
 import DatasetTable from "./[service]/DatasetTable";
 
 type PageKey =
@@ -39,36 +47,96 @@ export default function Dashboard({
 }: {
   setPage: React.Dispatch<React.SetStateAction<any>>;
 }) {
-  const activity = [
-    {
+  const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
+  const [models, setModels] = useState<MLModelSummary[]>([]);
+  const [jobs, setJobs] = useState<TrainingJobSummary[]>([]);
+
+  useEffect(() => {
+    async function fetchData() {
+      const token =
+        sessionStorage.getItem("accessToken") ??
+        localStorage.getItem("auth_token") ??
+        "";
+      const organizationId = sessionStorage.getItem("organizationId") ?? "";
+
+      if (!token || !organizationId) return;
+
+      try {
+        const [datasetData, modelData, jobData] = await Promise.all([
+          listDatasets(token, organizationId),
+          listModels(organizationId, token).then(
+            (result) => result.models ?? [],
+          ),
+          listTrainingJobs(organizationId, token).then((result) => result.jobs),
+        ]);
+
+        setDatasets(datasetData);
+        setModels(modelData);
+        setJobs(jobData);
+      } catch {
+        // Preserve empty/loading states when a workspace API is unavailable.
+      }
+    }
+
+    void fetchData();
+  }, []);
+
+  const dashboardStats = useMemo(() => {
+    const totalRows = datasets.reduce(
+      (sum, dataset) => sum + Number(dataset.row_count ?? 0),
+      0,
+    );
+    const totalBytes = datasets.reduce(
+      (sum, dataset) => sum + Number(dataset.file_size_bytes ?? 0),
+      0,
+    );
+
+    const formatBytes = (bytes: number) => {
+      if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+      if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+      if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      return `${bytes} B`;
+    };
+
+    return {
+      totalRows,
+      totalBytes: formatBytes(totalBytes),
+    };
+  }, [datasets]);
+
+  const activity = useMemo(() => {
+    const datasetEvents = datasets.slice(0, 2).map((dataset) => ({
       icon: FileSpreadsheet,
       color: "blue",
-      title: "Customer Churn dataset uploaded",
-      meta: "CSV · 7,043 rows",
-      time: "12 min ago",
-    },
-    {
+      title: `${dataset.name ?? dataset.original_filename ?? "Dataset"} uploaded`,
+      meta: `CSV · ${Number(dataset.row_count ?? 0).toLocaleString()} rows`,
+      time: dataset.updated_at
+        ? new Date(dataset.updated_at).toLocaleString()
+        : "Recently",
+    }));
+
+    const modelEvents = models.slice(0, 2).map((model) => ({
       icon: BrainCircuit,
       color: "violet",
-      title: "Churn prediction model completed",
-      meta: "Machine Learning · 94.2% accuracy",
-      time: "1 hour ago",
-    },
-    {
+      title: `${model.name} ${model.status}`,
+      meta: `${model.algorithm} · ${model.task_type}`,
+      time: model.created_at
+        ? new Date(model.created_at).toLocaleString()
+        : "Recently",
+    }));
+
+    const jobEvents = jobs.slice(0, 2).map((job) => ({
       icon: FileCheck2,
       color: "emerald",
-      title: "Data quality check finished",
-      meta: "Retail Sales Q3 · 3 issues resolved",
-      time: "3 hours ago",
-    },
-    {
-      icon: BarChart3,
-      color: "amber",
-      title: "Monthly performance report generated",
-      meta: "Analytics · PDF report",
-      time: "Yesterday",
-    },
-  ];
+      title: `Training job ${job.status}`,
+      meta: job.job_type,
+      time: job.created_at
+        ? new Date(job.created_at).toLocaleString()
+        : "Recently",
+    }));
+
+    return [...datasetEvents, ...modelEvents, ...jobEvents].slice(0, 4);
+  }, [datasets, models, jobs]);
 
   function cx(...values: (string | false | null | undefined)[]) {
     return values.filter(Boolean).join(" ");
@@ -86,29 +154,29 @@ export default function Dashboard({
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total datasets"
-          value="24"
-          change="+12.8%"
+          value={String(datasets.length)}
+          change={`${dashboardStats.totalRows.toLocaleString()} total rows`}
           icon={Database}
           color="blue"
         />
         <StatCard
           label="Models trained"
-          value="18"
-          change="+8.2%"
+          value={String(models.length)}
+          change={`${jobs.filter((job) => job.status === "completed").length} completed jobs`}
           icon={BrainCircuit}
           color="violet"
         />
         <StatCard
-          label="Insights generated"
-          value="146"
-          change="+24.6%"
+          label="Training jobs"
+          value={String(jobs.length)}
+          change={`${jobs.filter((job) => job.status === "running" || job.status === "queued").length} active`}
           icon={Sparkles}
           color="emerald"
         />
         <StatCard
           label="Data processed"
-          value="8.4 GB"
-          change="+4.3%"
+          value={dashboardStats.totalBytes}
+          change={`${dashboardStats.totalRows.toLocaleString()} rows`}
           icon={Activity}
           color="amber"
         />
@@ -129,18 +197,32 @@ export default function Dashboard({
             </select>
           </div>
           <div className="mb-2 flex items-center gap-2">
-            <span className="text-2xl font-bold text-white">2,840</span>
+            <span className="text-2xl font-bold text-white">
+              {jobs.length.toLocaleString()}
+            </span>
             <span className="rounded-full bg-emerald-400/10 px-2 py-1 text-[10px] font-semibold text-emerald-300">
-              +18.4%
+              {jobs.filter((job) => job.status === "completed").length}{" "}
+              completed
             </span>
           </div>
-          <MiniChart />
+          <MiniChart
+            values={jobs
+              .slice(-12)
+              .map((job, index) =>
+                job.status === "completed" ? 80 - index * 3 : 45 - index * 2,
+              )}
+          />
           <div className="mt-3 flex justify-between text-[10px] text-slate-500">
-            <span>Sep 22</span>
-            <span>Sep 29</span>
-            <span>Oct 06</span>
-            <span>Oct 13</span>
-            <span>Oct 21</span>
+            {jobs.slice(-5).map((job) => (
+              <span key={job.id}>
+                {job.created_at
+                  ? new Date(job.created_at).toLocaleDateString(undefined, {
+                      month: "short",
+                      day: "numeric",
+                    })
+                  : "—"}
+              </span>
+            ))}
           </div>
         </section>
         <section className="panel p-5 sm:p-6">
@@ -214,7 +296,7 @@ export default function Dashboard({
               View all <ArrowRight size={13} className="ml-1 inline" />
             </button>
           </div>
-          <DatasetTable compact />
+          <DatasetTable compact datasets={datasets} />
         </section>
         <section className="panel p-5 sm:p-6">
           <div className="mb-5 flex items-center justify-between">

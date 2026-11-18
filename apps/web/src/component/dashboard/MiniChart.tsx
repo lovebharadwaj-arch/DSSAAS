@@ -2,10 +2,14 @@ import "../../index.css";
 
 export default function MiniChart({
   type = "line",
+  values,
 }: {
   type?: "line" | "bar";
+  values?: number[];
 }) {
-  const bars = [28, 43, 34, 58, 47, 68, 53, 79, 61, 72, 58, 91];
+  const bars = values?.length
+    ? values.map((value) => Math.max(4, Math.min(100, value)))
+    : [];
   if (type === "bar")
     return (
       <div className="flex h-32 items-end gap-2">

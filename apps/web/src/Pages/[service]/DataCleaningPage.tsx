@@ -7,6 +7,7 @@ import {
   Sparkles,
   Trash2,
   WandSparkles,
+  X,
 } from "lucide-react";
 
 import { useEffect, useState } from "react";
@@ -17,8 +18,13 @@ import {
   saveCleanedDatasetVersion,
   type CleaningOptions,
   type CleaningPreview,
+  type ColumnFilter,
+  type ColumnFilterOperator,
+  type ColumnMissingAction,
+  type ColumnMissingStrategy,
   type MissingValueStrategy,
 } from "../../service/dataCleaningService";
+
 import { listDatasets, type DatasetRecord } from "../../service/datasetService";
 
 export default function DataCleaningPage() {
@@ -31,6 +37,7 @@ export default function DataCleaningPage() {
     trimWhitespace: false,
     removeEmptyRows: false,
     removeEmptyColumns: false,
+    columnFilters: [],
   });
 
   const [preview, setPreview] = useState<CleaningPreview | null>(null);
@@ -96,6 +103,72 @@ export default function DataCleaningPage() {
     setSuccess("");
     setError("");
   }
+
+  const updateColumnStrategy = (
+    column: string,
+    action: ColumnMissingAction,
+    value?: string,
+  ) => {
+    const strategy: ColumnMissingStrategy = {
+      action,
+    };
+
+    if (action === "constant" || action === "custom") {
+      strategy.value = value ?? "";
+    }
+
+    setOptions((previous) => ({
+      ...previous,
+      missingStrategies: {
+        ...previous.missingStrategies,
+        [column]: strategy,
+      },
+    }));
+
+    setPreview(null);
+    setSuccess("");
+    setError("");
+  };
+
+  const addColumnFilter = (column = preview?.columns[0] ?? "") => {
+    if (!column) return;
+
+    const filter: ColumnFilter = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      column,
+      operator: "contains",
+      value: "",
+    };
+
+    setOptions((previous) => ({
+      ...previous,
+      columnFilters: [...(previous.columnFilters ?? []), filter],
+    }));
+    setPreview(null);
+  };
+
+  const updateColumnFilter = (
+    id: string,
+    patch: Partial<Pick<ColumnFilter, "column" | "operator" | "value">>,
+  ) => {
+    setOptions((previous) => ({
+      ...previous,
+      columnFilters: (previous.columnFilters ?? []).map((filter) =>
+        filter.id === id ? { ...filter, ...patch } : filter,
+      ),
+    }));
+    setPreview(null);
+  };
+
+  const removeColumnFilter = (id: string) => {
+    setOptions((previous) => ({
+      ...previous,
+      columnFilters: (previous.columnFilters ?? []).filter(
+        (filter) => filter.id !== id,
+      ),
+    }));
+    setPreview(null);
+  };
 
   async function handlePreview() {
     if (!selectedDataset) {
@@ -296,6 +369,245 @@ export default function DataCleaningPage() {
               </select>
             </div>
 
+            {/* Per-column missing value strategies */}
+            {preview && preview.columns.length > 0 && (
+              <div className="mt-6 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-5">
+                <div className="mb-5">
+                  <div className="flex items-center gap-2">
+                    <Sparkles size={17} className="text-indigo-300" />
+
+                    <h3 className="text-base font-semibold text-white">
+                      Per-column missing value strategies
+                    </h3>
+                  </div>
+
+                  <p className="mt-2 text-sm leading-5 text-slate-500">
+                    Choose how missing values should be handled for each column.
+                    Columns set to "Keep" will remain unchanged.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  {preview.columns.map((column) => {
+                    const strategy = options.missingStrategies?.[column];
+                    const action = strategy?.action ?? "keep";
+
+                    return (
+                      <div
+                        key={column}
+                        className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-medium text-white">
+                              {column}
+                            </div>
+
+                            <div className="mt-1 text-xs text-slate-500">
+                              Missing-value handling
+                            </div>
+                          </div>
+
+                          <select
+                            value={action}
+                            onChange={(event) =>
+                              updateColumnStrategy(
+                                column,
+                                event.target.value as ColumnMissingAction,
+                              )
+                            }
+                            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none transition focus:border-indigo-500 lg:w-64">
+                            <option value="keep">Keep existing values</option>
+
+                            <option value="drop_rows">Drop rows</option>
+
+                            <option value="mean">Fill with mean</option>
+
+                            <option value="median">Fill with median</option>
+
+                            <option value="mode">Fill with mode</option>
+
+                            <option value="constant">
+                              Replace with constant
+                            </option>
+
+                            <option value="custom">
+                              Replace with custom value
+                            </option>
+                          </select>
+                        </div>
+
+                        {(action === "constant" || action === "custom") && (
+                          <div className="mt-3">
+                            <label className="mb-2 block text-xs font-medium text-slate-400">
+                              Replacement value
+                            </label>
+
+                            <input
+                              type="text"
+                              value={strategy?.value ?? ""}
+                              onChange={(event) =>
+                                updateColumnStrategy(
+                                  column,
+                                  action,
+                                  event.target.value,
+                                )
+                              }
+                              placeholder={
+                                action === "constant"
+                                  ? "Example: N/A"
+                                  : "Enter custom value"
+                              }
+                              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-indigo-500"
+                            />
+                          </div>
+                        )}
+
+                        {(action === "mean" || action === "median") && (
+                          <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-300">
+                            This strategy requires a numeric column.
+                          </div>
+                        )}
+
+                        {action === "mode" && (
+                          <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 px-3 py-2 text-xs text-sky-300">
+                            The most frequently occurring value will be used.
+                          </div>
+                        )}
+
+                        {action === "drop_rows" && (
+                          <div className="mt-3 rounded-lg border border-rose-500/20 bg-rose-500/5 px-3 py-2 text-xs text-rose-300">
+                            Any row with a missing value in this column will be
+                            removed.
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Column-based row filters */}
+            {preview && preview.columns.length > 0 && (
+              <div className="mt-6 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-5">
+                <div className="mb-5 flex items-start justify-between gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Sparkles size={17} className="text-cyan-300" />
+
+                      <h3 className="text-base font-semibold text-white">
+                        Filter rows by column
+                      </h3>
+                    </div>
+
+                    <p className="mt-2 text-sm leading-5 text-slate-500">
+                      Keep only rows that match every configured condition.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => addColumnFilter()}
+                    className="secondary-button shrink-0 !px-3">
+                    <Sparkles size={14} />
+                    Add filter
+                  </button>
+                </div>
+
+                {(options.columnFilters ?? []).length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => addColumnFilter()}
+                    className="w-full rounded-xl border border-dashed border-slate-700 px-4 py-5 text-sm text-slate-400 transition hover:border-cyan-500/50 hover:text-cyan-200">
+                    + Add your first column filter
+                  </button>
+                ) : (
+                  <div className="space-y-3">
+                    {(options.columnFilters ?? []).map((filter) => {
+                      const valueRequired = ![
+                        "is_empty",
+                        "is_not_empty",
+                      ].includes(filter.operator);
+
+                      return (
+                        <div
+                          key={filter.id}
+                          className="grid gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4 md:grid-cols-[1fr_1fr_1fr_auto]">
+                          <select
+                            value={filter.column}
+                            onChange={(event) =>
+                              updateColumnFilter(filter.id, {
+                                column: event.target.value,
+                              })
+                            }
+                            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500">
+                            {preview.columns.map((column) => (
+                              <option key={column} value={column}>
+                                {column}
+                              </option>
+                            ))}
+                          </select>
+
+                          <select
+                            value={filter.operator}
+                            onChange={(event) =>
+                              updateColumnFilter(filter.id, {
+                                operator: event.target
+                                  .value as ColumnFilterOperator,
+                              })
+                            }
+                            className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-500">
+                            <option value="equals">Equals</option>
+                            <option value="not_equals">Does not equal</option>
+                            <option value="contains">Contains</option>
+                            <option value="not_contains">
+                              Does not contain
+                            </option>
+                            <option value="greater_than">Greater than</option>
+                            <option value="greater_than_or_equal">
+                              Greater than or equal
+                            </option>
+                            <option value="less_than">Less than</option>
+                            <option value="less_than_or_equal">
+                              Less than or equal
+                            </option>
+                            <option value="is_empty">Is empty</option>
+                            <option value="is_not_empty">Is not empty</option>
+                          </select>
+
+                          {valueRequired ? (
+                            <input
+                              type="text"
+                              value={filter.value ?? ""}
+                              onChange={(event) =>
+                                updateColumnFilter(filter.id, {
+                                  value: event.target.value,
+                                })
+                              }
+                              placeholder="Enter value"
+                              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none placeholder:text-slate-600 focus:border-cyan-500"
+                            />
+                          ) : (
+                            <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900/40 px-3 text-xs text-slate-500">
+                              No value required
+                            </div>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => removeColumnFilter(filter.id)}
+                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 text-slate-400 transition hover:border-rose-500/40 hover:text-rose-300"
+                            aria-label="Remove filter">
+                            <X size={15} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Duplicate rows */}
             <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
               <input
@@ -386,6 +698,7 @@ export default function DataCleaningPage() {
                 </p>
               </div>
             </label>
+
             <button
               type="button"
               onClick={handlePreview}

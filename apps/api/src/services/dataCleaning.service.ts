@@ -13,6 +13,22 @@ export interface CleaningOptions {
   removeEmptyRows?: boolean;
   removeEmptyColumns?: boolean;
   missingStrategies?: Record<string, unknown>;
+  columnFilters?: Array<{
+    id?: string;
+    column: string;
+    operator:
+      | "equals"
+      | "not_equals"
+      | "contains"
+      | "not_contains"
+      | "greater_than"
+      | "greater_than_or_equal"
+      | "less_than"
+      | "less_than_or_equal"
+      | "is_empty"
+      | "is_not_empty";
+    value?: string;
+  }>;
 }
 
 interface CleaningResult {
@@ -81,6 +97,7 @@ export async function previewDataCleaning(
     removeEmptyRows: options.removeEmptyRows ?? false,
     removeEmptyColumns: options.removeEmptyColumns ?? false,
     missingStrategies: options.missingStrategies ?? {},
+    columnFilters: options.columnFilters ?? [],
   };
 
   const pythonResult = await cleanCsvWithPython(
@@ -94,9 +111,7 @@ export async function previewDataCleaning(
   const preview = pythonResult.preview.map((row) =>
     pythonResult.columns.map((column) => {
       const value = row[column];
-      return value === null || value === undefined
-        ? ""
-        : String(value);
+      return value === null || value === undefined ? "" : String(value);
     }),
   );
 

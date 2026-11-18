@@ -4,9 +4,32 @@ import { previewDataCleaning } from "../services/dataCleaning.service.ts";
 
 const uuidSchema = z.string().uuid();
 
+const columnFilterSchema = z.object({
+  id: z.string().optional(),
+  column: z.string().min(1),
+  operator: z.enum([
+    "equals",
+    "not_equals",
+    "contains",
+    "not_contains",
+    "greater_than",
+    "greater_than_or_equal",
+    "less_than",
+    "less_than_or_equal",
+    "is_empty",
+    "is_not_empty",
+  ]),
+  value: z.string().optional(),
+});
+
 const cleaningSchema = z.object({
   removeDuplicates: z.boolean().default(false),
   missingValues: z.enum(["keep", "drop_rows", "fill_empty"]).default("keep"),
+  trimWhitespace: z.boolean().optional(),
+  removeEmptyRows: z.boolean().optional(),
+  removeEmptyColumns: z.boolean().optional(),
+  missingStrategies: z.record(z.string(), z.unknown()).optional(),
+  columnFilters: z.array(columnFilterSchema).optional(),
 });
 
 export async function previewDataCleaningHandler(req: Request, res: Response) {

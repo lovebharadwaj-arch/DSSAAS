@@ -60,15 +60,16 @@ const Signup = () => {
         <div className="w-full max-w-md">
           <div className="mb-8">
             <p className="mb-3 text-sm font-semibold uppercase tracking-[0.24em] text-emerald-700">
-              Create account
+              DSSAAS Workspace
             </p>
 
             <h1 className="text-4xl font-black tracking-tight text-slate-900">
-              Sign up
+              Create your account
             </h1>
 
             <p className="mt-2 text-sm text-slate-500">
-              Create your account and start your journey with us.
+              Start building datasets, training models, and turning data into
+              insights.
             </p>
           </div>
 
@@ -90,7 +91,7 @@ const Signup = () => {
 
             <div className="mb-5">
               <Input
-                label="Email"
+                label="Workspace Email"
                 id="email"
                 name="email"
                 type="email"
@@ -138,11 +139,11 @@ const Signup = () => {
               variant="primary"
               className="w-full"
               disabled={loading}>
-              {loading ? "Signing up..." : "Sign Up"}
+              {loading ? "Signing up..." : "Create Workspace"}
             </Button>
 
             <p className="mt-6 text-center text-sm text-slate-500">
-              Have an account?{" "}
+              Already have a workspace?{" "}
               <Link
                 to="/login"
                 className="font-semibold text-emerald-700 hover:text-emerald-800">
@@ -160,25 +161,25 @@ const Signup = () => {
           </p>
 
           <h1 className="text-5xl font-black leading-tight tracking-tight">
-            Our site for
-            <span className="mt-2 block text-emerald-100">
-              shopping brands ✨
-            </span>
+            Data Science as a service
+            <span className="mt-2 block text-emerald-100">capabilities ✨</span>
           </h1>
 
           <p className="mt-6 text-lg leading-8 text-emerald-50">
             Welcome to a place where simple ideas become beautiful experiences.
-            Sign up and start shopping with confidence.
+            Sign up and start exploring the power of data science.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            {["✨ Beautiful", "🚀 Brands", "💙 Simple"].map((item) => (
-              <span
-                key={item}
-                className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur-sm">
-                {item}
-              </span>
-            ))}
+            {["🔍  Explore Data", "📊 Analyze Trends", "🤖 Build Models"].map(
+              (item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur-sm">
+                  {item}
+                </span>
+              ),
+            )}
           </div>
         </div>
       </section>

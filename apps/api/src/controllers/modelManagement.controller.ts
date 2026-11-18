@@ -500,9 +500,16 @@ export async function getOrganizationModelArtifactStatusHandler(
     }
 
     if (!model.artifact_key) {
-      res.status(404).json({
-        success: false,
-        message: "Model artifact reference not found.",
+      res.status(200).json({
+        success: true,
+        modelId: model.id,
+        artifactStatus: {
+          success: true,
+          model_id: model.id,
+          artifact: { exists: false, filename: null, size_bytes: null },
+          schema: { exists: false, filename: null, size_bytes: null },
+          complete: false,
+        },
       });
       return;
     }
