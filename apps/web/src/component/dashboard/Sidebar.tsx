@@ -15,7 +15,6 @@ import {
   PanelLeftOpen,
   Settings,
   Users,
-  WandSparkles,
   Zap,
 } from "lucide-react";
 import "../../index.css";
@@ -31,11 +30,10 @@ const navPrimary: { label: PageKey; icon: React.ElementType; hint?: string }[] =
   [
     { label: "Dashboard", icon: LayoutDashboard },
     { label: "Datasets", icon: Database },
-    { label: "Data Cleaning", icon: WandSparkles },
-    { label: "Analytics", icon: BarChart3 },
+    { label: "CSV Corrector", icon: FileCheck2 },
+    { label: "Data Analytics", icon: BarChart3 },
     { label: "AI Services", icon: BrainCircuit },
     { label: "Models", icon: Layers3 },
-    { label: "CSV Corrector", icon: FileCheck2 },
     { label: "Reports", icon: Files },
     { label: "Power BI", icon: BarChart3 },
   ];
@@ -48,6 +46,7 @@ type PageKey =
   | "Dashboard"
   | "Datasets"
   | "Data Cleaning"
+  | "Data Analytics"
   | "Analytics"
   | "AI Services"
   | "ML Workspace"

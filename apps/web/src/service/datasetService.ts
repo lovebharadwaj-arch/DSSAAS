@@ -80,9 +80,13 @@ export async function previewDataset(
   organizationId: string,
   datasetId: string,
   limit = 20,
+  versionId?: string,
 ): Promise<DatasetPreviewData> {
+  const versionQuery = versionId
+    ? `&versionId=${encodeURIComponent(versionId)}`
+    : "";
   const result = await apiRequest<PreviewResponse>(
-    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/preview?limit=${limit}`,
+    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/preview?limit=${limit}${versionQuery}`,
     token,
   );
 
@@ -93,9 +97,13 @@ export async function profileDataset(
   token: string,
   organizationId: string,
   datasetId: string,
+  versionId?: string,
 ): Promise<DatasetProfile> {
+  const versionQuery = versionId
+    ? `?versionId=${encodeURIComponent(versionId)}`
+    : "";
   const result = await apiRequest<ProfileApiResponse>(
-    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/profile`,
+    `/organizations/${encodeURIComponent(organizationId)}/datasets/${encodeURIComponent(datasetId)}/profile${versionQuery}`,
     token,
     { method: "POST" },
   );

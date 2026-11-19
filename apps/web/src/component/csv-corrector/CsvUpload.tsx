@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { checkCsvFile, type CsvCheckResult } from "../service/checkCSV";
-import Button from "./common/Button";
+import { checkCsvFile, type CsvCheckResult } from "../../service/checkCSV";
+import Button from "../common/Button";
 
 export default function CsvUpload() {
   const [file, setFile] = useState<File | null>(null);

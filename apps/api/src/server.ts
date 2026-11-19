@@ -20,6 +20,7 @@ import datasetRoutes from "./routes/dataset.route.ts";
 import datasetUploadRoutes from "./routes/datasetUpload.routes.ts";
 import mlRoutes from "./routes/ML.routes.ts";
 
+import biDashboardRoutes from "./routes/biDashboard.route.ts";
 import modelRoutes from "./routes/model.routes.ts";
 import organizationRoutes from "./routes/organization.route.ts";
 import organizationMemberRoutes from "./routes/organizationMember.route.ts";
@@ -90,3 +91,5 @@ app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use("/api", csvCorrectorRoutes);
 
 app.use("/api/models", mlRoutes);
+app.use("/api/bi-dashboard", biDashboardRoutes);
+app.use("/api/organizations/:organizationId/dashboards", biDashboardRoutes);

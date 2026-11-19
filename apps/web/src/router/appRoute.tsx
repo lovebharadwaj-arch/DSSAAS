@@ -2,7 +2,7 @@ import { Route, Routes } from "react-router-dom";
 
 import Login from "../auth/Login";
 import Signup from "../auth/Signup";
-import DataPages from "../Pages/DataPages";
+import DataPages from "../Pages/datasets/DataPages";
 import Home from "../Pages/Home";
 import DSSAASLayout from "./DSAASLayout";
 import ProtectedRoute from "./protectedRoute";

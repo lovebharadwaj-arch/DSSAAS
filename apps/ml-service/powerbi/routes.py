@@ -1,7 +1,13 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
-from powerbi.schemas import AnalyzeRequest, ExportRequest
+from powerbi.schemas import (
+    AnalyzeRequest,
+    CalculateRequest,
+    ExportRequest,
+    TransformRequest,
+    VisualRequest,
+)
 from powerbi.service import PowerBIService
 
 
@@ -59,5 +65,29 @@ def export_dataset(request: ExportRequest):
             media_type=media_type,
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/transform")
+def transform_dataset(request: TransformRequest):
+    try:
+        return {"success": True, **PowerBIService.transform(request)}
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/calculate")
+def calculate_column(request: CalculateRequest):
+    try:
+        return {"success": True, **PowerBIService.calculate(request)}
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/visual")
+def build_visual(request: VisualRequest):
+    try:
+        return {"success": True, **PowerBIService.visual(request)}
     except Exception as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

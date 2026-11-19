@@ -8,9 +8,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { apiRequest } from "../lib/api";
-import { fetchColumnDistribution } from "../service/columnDistributionService";
-import type { DatasetProfile, ProfileApiResponse } from "../types";
+import { apiRequest } from "../../lib/api";
+import { fetchColumnDistribution } from "../../service/columnDistributionService";
+import type { DatasetProfile, ProfileApiResponse } from "../../types";
 
 interface Props {
   organizationId: string;

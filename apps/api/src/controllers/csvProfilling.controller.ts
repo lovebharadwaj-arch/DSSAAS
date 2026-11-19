@@ -13,6 +13,9 @@ export async function profileDatasetHandler(
   const organizationId = req.params.organizationId;
   const datasetId = req.params.datasetId;
 
+  const versionId =
+    typeof req.query.versionId === "string" ? req.query.versionId : undefined;
+
   if (!userId) {
     res.status(401).json({
       success: false,
@@ -34,8 +37,22 @@ export async function profileDatasetHandler(
     return;
   }
 
+  if (versionId) {
+    const uuidSchema = z.string().uuid();
+    if (!uuidSchema.safeParse(versionId).success) {
+      res
+        .status(400)
+        .json({ success: false, message: "Invalid dataset version ID." });
+      return;
+    }
+  }
+
   try {
-    const profile = await profileCsvDataset(organizationId, datasetId);
+    const profile = await profileCsvDataset(
+      organizationId,
+      datasetId,
+      versionId,
+    );
 
     res.status(200).json({
       success: true,

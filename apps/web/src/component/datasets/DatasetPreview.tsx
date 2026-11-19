@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { apiRequest } from "../lib/api";
-import type { PreviewResponse } from "../types";
+import { apiRequest } from "../../lib/api";
+import type { PreviewResponse } from "../../types";
 
 interface DatasetPreviewProps {
   organizationId: string;

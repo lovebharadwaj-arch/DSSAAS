@@ -22,7 +22,7 @@ import {
   type MLModelSummary,
   type TrainingJobSummary,
 } from "../service/mlTrainingService";
-import DatasetTable from "./[service]/DatasetTable";
+import DatasetTable from "./datasets/DatasetTable";
 
 type PageKey =
   | "Dashboard"

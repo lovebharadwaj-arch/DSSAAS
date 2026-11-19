@@ -1,4 +1,7 @@
 const ML_API_URL = import.meta.env.VITE_ML_API_URL ?? "http://127.0.0.1:8000";
+const API_URL = (
+  import.meta.env.VITE_API_URL ?? "http://localhost:5000/api"
+).replace(/\/+$/, "");
 
 async function powerBIRequest<T>(endpoint: string, body: unknown): Promise<T> {
   const response = await fetch(
@@ -11,6 +14,27 @@ async function powerBIRequest<T>(endpoint: string, body: unknown): Promise<T> {
   );
   const result = await response.json();
   if (!response.ok) throw new Error(result.detail ?? "Power BI request failed");
+  return result as T;
+}
+
+async function dashboardRequest<T>(
+  organizationId: string,
+  token: string,
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  if (!(options.body instanceof FormData) && !headers.has("Content-Type"))
+    headers.set("Content-Type", "application/json");
+  const response = await fetch(
+    `${API_URL}/organizations/${encodeURIComponent(organizationId)}/dashboards${path}`,
+    { ...options, headers },
+  );
+  if (response.status === 204) return undefined as T;
+  const result = await response.json();
+  if (!response.ok)
+    throw new Error(result.message ?? "Dashboard request failed");
   return result as T;
 }
 
@@ -43,6 +67,19 @@ export interface PowerBIAnalyzeResult {
   rows: Record<string, unknown>[];
 }
 
+export interface BiDashboard {
+  id: string;
+  name: string;
+  description?: string | null;
+  dataset_id?: string | null;
+  config: Record<string, unknown>;
+  status: "draft" | "published" | "archived";
+  version: number;
+  is_shared: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export const powerBIService = {
   inspect: (rows: Record<string, unknown>[]) =>
     powerBIRequest<{
@@ -58,6 +95,14 @@ export const powerBIService = {
       "analyze",
       body,
     ),
+  visual: (body: Record<string, unknown>) =>
+    powerBIRequest<{
+      success: boolean;
+      chart_type: string;
+      category: string;
+      value: string;
+      data: Record<string, unknown>[];
+    }>("visual", body),
   export: async (
     rows: Record<string, unknown>[],
     name: string,
@@ -86,4 +131,62 @@ export const powerBIService = {
     link.remove();
     URL.revokeObjectURL(url);
   },
+};
+
+export const biDashboardService = {
+  list: (organizationId: string, token: string) =>
+    dashboardRequest<{ success: boolean; data: BiDashboard[] }>(
+      organizationId,
+      token,
+      "",
+    ),
+  get: (organizationId: string, token: string, id: string) =>
+    dashboardRequest<{ success: boolean; data: BiDashboard }>(
+      organizationId,
+      token,
+      `/${encodeURIComponent(id)}`,
+    ),
+  create: (
+    organizationId: string,
+    token: string,
+    body: Record<string, unknown>,
+  ) =>
+    dashboardRequest<{ success: boolean; data: BiDashboard }>(
+      organizationId,
+      token,
+      "",
+      { method: "POST", body: JSON.stringify(body) },
+    ),
+  update: (
+    organizationId: string,
+    token: string,
+    id: string,
+    body: Record<string, unknown>,
+  ) =>
+    dashboardRequest<{ success: boolean; data: BiDashboard }>(
+      organizationId,
+      token,
+      `/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: JSON.stringify(body) },
+    ),
+  duplicate: (organizationId: string, token: string, id: string) =>
+    dashboardRequest<{ success: boolean; data: BiDashboard }>(
+      organizationId,
+      token,
+      `/${encodeURIComponent(id)}/duplicate`,
+      { method: "POST" },
+    ),
+  remove: (organizationId: string, token: string, id: string) =>
+    dashboardRequest<void>(
+      organizationId,
+      token,
+      `/${encodeURIComponent(id)}`,
+      { method: "DELETE" },
+    ),
+  versions: (organizationId: string, token: string, id: string) =>
+    dashboardRequest<{ success: boolean; data: unknown[] }>(
+      organizationId,
+      token,
+      `/${encodeURIComponent(id)}/versions`,
+    ),
 };

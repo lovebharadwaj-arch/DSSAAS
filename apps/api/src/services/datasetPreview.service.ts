@@ -7,25 +7,44 @@ export async function previewDataset(
   organizationId: string,
   datasetId: string,
   limit: number,
+  versionId?: string,
 ) {
-  const result = await pool.query<{ storage_key: string }>(
-    `SELECT storage_key
-     FROM public.datasets
-     WHERE id = $1
-       AND organization_id = $2
-       AND status <> 'deleted'
-     LIMIT 1`,
-    [datasetId, organizationId],
-  );
+  let storageKey: string | null = null;
 
-  const dataset = result.rows[0];
+  if (versionId) {
+    const versionResult = await pool.query<{ storage_key: string }>(
+      `SELECT dv.storage_key
+       FROM public.dataset_versions dv
+       INNER JOIN public.datasets d
+         ON d.id = dv.dataset_id
+        AND d.organization_id = dv.organization_id
+       WHERE dv.id = $1
+         AND dv.dataset_id = $2
+         AND dv.organization_id = $3
+         AND d.status <> 'deleted'
+       LIMIT 1`,
+      [versionId, datasetId, organizationId],
+    );
+    storageKey = versionResult.rows[0]?.storage_key ?? null;
+  } else {
+    const result = await pool.query<{ storage_key: string }>(
+      `SELECT storage_key
+       FROM public.datasets
+       WHERE id = $1
+         AND organization_id = $2
+         AND status <> 'deleted'
+       LIMIT 1`,
+      [datasetId, organizationId],
+    );
+    storageKey = result.rows[0]?.storage_key ?? null;
+  }
 
-  if (!dataset) {
+  if (!storageKey) {
     throw new Error("DATASET_NOT_FOUND");
   }
 
   // This path matches the current local CSV upload storage.
-  const filename = path.basename(dataset.storage_key);
+  const filename = path.basename(storageKey);
   const filePath = path.join(process.cwd(), "uploads", "datasets", filename);
 
   const parser = fs.createReadStream(filePath).pipe(

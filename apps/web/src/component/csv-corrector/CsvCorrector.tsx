@@ -3,7 +3,7 @@ import {
   correctCsvFile,
   downloadCorrectedCsv,
   type CsvCorrectionResult,
-} from "../service/csvServiceCorrector";
+} from "../../service/csvServiceCorrector";
 
 export default function CsvCorrector() {
   const [file, setFile] = useState<File | null>(null);

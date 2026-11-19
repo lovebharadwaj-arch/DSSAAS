@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-import Button from "../component/common/Button";
-import DatasetAnalysisDashboard from "../component/DataAnalysisDashboard";
-import DataCleaning from "../component/DataCleaning";
-import DatasetPreview from "../component/DatasetPreview";
-import FileUpload from "../component/global/FileUploadFile";
-import Navbar from "../component/global/Navbar";
+import Button from "../../component/common/Button";
+import DataCleaning from "../../component/data-cleaning/DataCleaning";
+import DatasetAnalysisDashboard from "../../component/datasets/DataAnalysisDashboard";
+import DatasetPreview from "../../component/datasets/DatasetPreview";
+import FileUpload from "../../component/global/FileUploadFile";
+import Navbar from "../../component/global/Navbar";
 import {
   deleteDataset,
   listDatasets,
   uploadDataset,
   type DatasetRecord,
-} from "../service/datasetService";
+} from "../../service/datasetService";
 
 const DataPages = () => {
   const navigate = useNavigate();

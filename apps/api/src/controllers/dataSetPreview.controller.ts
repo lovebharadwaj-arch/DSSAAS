@@ -18,6 +18,9 @@ export async function previewDatasetHandler(
     .max(100)
     .safeParse(req.query.limit ?? 20);
 
+  const versionId =
+    typeof req.query.versionId === "string" ? req.query.versionId : undefined;
+
   if (
     typeof organizationId !== "string" ||
     !uuidSchema.safeParse(organizationId).success ||
@@ -39,11 +42,19 @@ export async function previewDatasetHandler(
     return;
   }
 
+  if (versionId && !uuidSchema.safeParse(versionId).success) {
+    res
+      .status(400)
+      .json({ success: false, message: "Invalid dataset version ID." });
+    return;
+  }
+
   try {
     const data = await previewDataset(
       organizationId,
       datasetId,
       limitResult.data,
+      versionId,
     );
 
     res.status(200).json({

@@ -2,16 +2,17 @@ import { useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
 import Dashboard from "../Pages/Dashboard";
-import AnalyticsPage from "../Pages/[service]/AnalyticsPage";
-import DataCleaningPage from "../Pages/[service]/DataCleaningPage";
-import DatasetsPage from "../Pages/[service]/DatasetPage";
-import ModelsPage from "../Pages/[service]/ModelsPage";
-import ReportsPage from "../Pages/[service]/ReportPage";
-import ServicesPage from "../Pages/[service]/ServicePage";
-import SettingsPage from "../Pages/[service]/SettingPage";
-import TeamPage from "../Pages/[service]/TeamPage";
-import WorkspacePage from "../Pages/[service]/WorkspacePage";
-import CsvCorrectorPage from "../Pages/csvCorrectorPage";
+import ServicesPage from "../Pages/ai-services/ServicePage";
+import DataAnalyticsPage from "../Pages/analytics/DataAnalyticsPage";
+import CsvCorrectorPage from "../Pages/csv-corrector/CsvCorrectorPageRedesign";
+import DataCleaningPage from "../Pages/data-cleaning/DataCleaningPage";
+import DatasetsPage from "../Pages/datasets/DatasetPage";
+import WorkspacePage from "../Pages/machine-learning/MachineLearningWorkspace";
+import SettingsPage from "../Pages/management/SettingPage";
+import TeamPage from "../Pages/management/TeamPage";
+import ModelsPage from "../Pages/models/ModelsPage";
+import PowerBIPage from "../Pages/powerbi/PowerBIPage";
+import ReportsPage from "../Pages/reports/ReportPage";
 
 import Sidebar from "../component/dashboard/Sidebar";
 import Topbar from "../component/dashboard/Topbar";
@@ -21,6 +22,7 @@ type PageKey =
   | "Datasets"
   | "Data Cleaning"
   | "Analytics"
+  | "Data Analytics"
   | "AI Services"
   | "ML Workspace"
   | "DL Workspace"
@@ -31,7 +33,8 @@ type PageKey =
   | "CSV Corrector"
   | "Reports"
   | "Team"
-  | "Settings";
+  | "Settings"
+  | "Power BI";
 
 type ServiceKey = "ML" | "DL" | "NLP" | "Computer Vision" | "AI";
 
@@ -48,7 +51,7 @@ const routeToPage: Record<string, PageKey> = {
   "/home": "Dashboard",
   "/dataset": "Datasets",
   "/data-cleaning": "Data Cleaning",
-  "/analytics": "Analytics",
+  "/analytics": "Data Analytics",
   "/services": "AI Services",
   "/services/ml": "ML Workspace",
   "/models": "Models",
@@ -56,6 +59,8 @@ const routeToPage: Record<string, PageKey> = {
   "/report": "Reports",
   "/team": "Team",
   "/settings": "Settings",
+  "/powerbi": "Power BI",
+  "/data-analytics": "Data Analytics",
 };
 
 export default function DSSAASLayout() {
@@ -90,7 +95,8 @@ export default function DSSAASLayout() {
         return <DataCleaningPage />;
 
       case "Analytics":
-        return <AnalyticsPage />;
+      case "Data Analytics":
+        return <DataAnalyticsPage />;
 
       case "AI Services":
         return <ServicesPage setPage={setPage} setService={openService} />;
@@ -137,6 +143,9 @@ export default function DSSAASLayout() {
 
       case "Settings":
         return <SettingsPage />;
+
+      case "Power BI":
+        return <PowerBIPage />;
 
       default:
         return <Dashboard setPage={setPage} />;

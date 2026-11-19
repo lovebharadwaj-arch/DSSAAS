@@ -4,7 +4,7 @@ import {
   saveCleanedDatasetVersion,
   type CleaningOptions,
   type CleaningPreview,
-} from "../service/dataCleaningService";
+} from "../../service/dataCleaningService";
 
 interface DataCleaningProps {
   organizationId: string;
