@@ -80,9 +80,13 @@ export async function testConnection(record: ConnectionRecord): Promise<void> {
     }
     return;
   }
+  if (!record.host) {
+    throw new Error("SQL Server host is required");
+  }
+
   if (record.db_type === "sqlserver") {
     const client = new sqlServer.ConnectionPool({
-      server: record.host ?? undefined,
+      server: record.host ,
       port: record.port ?? undefined,
       database: record.database_name ?? undefined,
       user: record.username ?? undefined,

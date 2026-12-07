@@ -79,12 +79,14 @@ export async function sendSignupVerificationEmail(
   const link = `${clientUrl}/verify-email?token=${encodeURIComponent(token)}`;
   let delivered = false;
   try {
-  delivered = await sendEmail(
-    email,
-    "Verify your DSSAAS email address",
-    `Hi ${name},\n\nVerify your DSSAAS account: ${link}\n\nThis link expires in 24 hours.`,
-  );
-  } catch (error) { console.error("Signup verification email failed:", error); }
+    delivered = await sendEmail(
+      email,
+      "Verify your DSSAAS email address",
+      `Hi ${name},\n\nVerify your DSSAAS account: ${link}\n\nThis link expires in 24 hours.`,
+    );
+  } catch (error) {
+    console.error("Signup verification email failed:", error);
+  }
   return delivered ? { delivered: true } : { delivered: false, token };
 }
 
@@ -156,12 +158,14 @@ export async function requestPasswordReset(emailInput: string) {
   const link = `${clientUrl}/reset-password?token=${encodeURIComponent(token)}`;
   let delivered = false;
   try {
-  delivered = await sendEmail(
-    email,
-    "Reset your DSSAAS password",
-    `Hi ${user.rows[0].name},\n\nReset your password: ${link}\n\nThis link expires in 60 minutes. If you did not request this, ignore this email.`,
-  );
-  } catch (error) { console.error("Password reset email failed:", error); }
+    delivered = await sendEmail(
+      email,
+      "Reset your DSSAAS password",
+      `Hi ${user.rows[0].name},\n\nReset your password: ${link}\n\nThis link expires in 60 minutes. If you did not request this, ignore this email.`,
+    );
+  } catch (error) {
+    console.error("Password reset email failed:", error);
+  }
   return delivered ? { delivered: true } : { delivered: false, token };
 }
 
