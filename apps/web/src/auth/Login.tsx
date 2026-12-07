@@ -41,9 +41,16 @@ const Login = () => {
       sessionStorage.setItem("accessToken", result.accessToken);
       sessionStorage.setItem("user", JSON.stringify(result.user));
 
-      const organizations = await getMyOrganizations(result.accessToken);
+      const organizations =
+        result.organizations && result.organizations.length > 0
+          ? result.organizations
+          : await getMyOrganizations(result.accessToken);
 
-      let organizationId = organizations[0]?.id ?? null;
+      const previousOrganizationId = sessionStorage.getItem("organizationId");
+      let organizationId =
+        organizations.find((organization) => organization.id === previousOrganizationId)?.id ??
+        organizations[0]?.id ??
+        null;
 
       if (!organizationId) {
         const createdOrganization = await createOrganization(
@@ -59,7 +66,8 @@ const Login = () => {
       }
 
       sessionStorage.setItem("organizationId", organizationId);
-      navigate("/home");
+      const next = new URLSearchParams(window.location.search).get("next");
+      navigate(next && next.startsWith("/") ? next : "/home");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Login failed");
     } finally {
@@ -117,7 +125,7 @@ const Login = () => {
                 value="true"
               />
               <a
-                href="#"
+                href="/forgot-password"
                 className="text-sm font-semibold text-emerald-700 hover:text-emerald-800">
                 Forgot password?
               </a>

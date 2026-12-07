@@ -177,6 +177,7 @@ export default function DatasetTable({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search datasets..."
+            aria-label="Search datasets"
           />
         </label>
 
@@ -213,8 +214,10 @@ export default function DatasetTable({
               <th>Columns</th>
               <th>Status</th>
               <th>Updated</th>
-              <th>Versions</th>
-              <th></th>
+              <th scope="col">Versions</th>
+              <th scope="col">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
 
@@ -296,7 +299,10 @@ export default function DatasetTable({
                     </td>
 
                     <td>
-                      <button type="button" className="icon-button">
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`More actions for ${dataset.name}`}>
                         <MoreHorizontal size={16} />
                       </button>
                     </td>

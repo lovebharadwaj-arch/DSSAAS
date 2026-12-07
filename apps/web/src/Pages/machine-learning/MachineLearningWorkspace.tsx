@@ -1065,9 +1065,9 @@ export default function WorkspacePage({
         </div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <div className="space-y-5">
-          <section className="panel p-5 sm:p-6">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[1.5fr_1fr]">
+        <div className="min-w-0 space-y-5">
+          <section className="panel min-w-0 p-5 sm:p-6">
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold text-white">Configure workflow</h2>
@@ -1515,9 +1515,10 @@ export default function WorkspacePage({
           </section>
 
           {/* Dataset preview */}
-          <section className="panel p-5 sm:p-6">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
+
+          <section className="panel min-w-0 p-5 sm:p-6">
+            <div className="mb-4 flex min-w-0 items-center justify-between gap-3">
+              <div className="min-w-0">
                 <h2 className="font-semibold text-white">Dataset preview</h2>
 
                 <p className="mt-1 text-xs text-slate-500">
@@ -1527,9 +1528,8 @@ export default function WorkspacePage({
                 </p>
               </div>
 
-              <span className="inline-flex items-center gap-2 rounded-lg border border-slate-800 px-3 py-2 text-[10px] text-slate-400">
+              <span className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-800 px-3 py-2 text-[10px] text-slate-400">
                 <Eye size={13} />
-
                 {loadingPreview
                   ? "Loading"
                   : preview
@@ -1539,12 +1539,14 @@ export default function WorkspacePage({
             </div>
 
             {service === "ML" && preview ? (
-              <div className="overflow-x-auto rounded-xl border border-slate-800">
-                <table className="data-table min-w-full">
+              <div className="w-full min-w-0 overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/60">
+                <table className="data-table w-max min-w-full">
                   <thead>
                     <tr>
                       {previewColumns.map((column) => (
-                        <th key={column}>{column}</th>
+                        <th key={column} className="whitespace-nowrap">
+                          {column}
+                        </th>
                       ))}
                     </tr>
                   </thead>
@@ -1553,7 +1555,9 @@ export default function WorkspacePage({
                     {previewRows.map((row, rowIndex) => (
                       <tr key={`${datasetId}-${rowIndex}`}>
                         {previewColumns.map((column) => (
-                          <td key={column} className="max-w-56 truncate">
+                          <td
+                            key={column}
+                            className="max-w-56 truncate whitespace-nowrap">
                             {displayCell(row[column])}
                           </td>
                         ))}
@@ -1760,8 +1764,8 @@ export default function WorkspacePage({
               </div>
 
               {trainingResult.result.sample_predictions?.length ? (
-                <div className="mt-5 overflow-x-auto rounded-xl border border-slate-800">
-                  <table className="data-table min-w-full">
+                <div className="mt-5 w-full min-w-0 overflow-x-auto rounded-xl border border-slate-800">
+                  <table className="data-table w-max min-w-full">
                     <thead>
                       <tr>
                         <th>Actual</th>
@@ -1942,7 +1946,7 @@ export default function WorkspacePage({
 
                   {unsupervisedData.rows &&
                     unsupervisedData.rows.length > 0 && (
-                      <div className="overflow-x-auto rounded-xl border border-slate-800">
+                      <div className="w-full min-w-0 overflow-x-auto rounded-xl border border-slate-800">
                         <div className="border-b border-slate-800 px-4 py-3">
                           <h3 className="text-xs font-semibold text-white">
                             Transformed data preview
@@ -1952,7 +1956,7 @@ export default function WorkspacePage({
                           </p>
                         </div>
 
-                        <table className="data-table min-w-full">
+                        <table className="data-table w-max min-w-full">
                           <thead>
                             <tr>
                               <th>Row index</th>
@@ -2049,7 +2053,7 @@ export default function WorkspacePage({
               {/* Generic assignments table for clustering and anomaly detection */}
               {unsupervisedData.assignments &&
                 unsupervisedData.assignments.length > 0 && (
-                  <div className="overflow-x-auto rounded-xl border border-slate-800">
+                  <div className="w-full min-w-0 overflow-x-auto rounded-xl border border-slate-800">
                     <div className="border-b border-slate-800 px-4 py-3">
                       <h3 className="text-xs font-semibold text-white">
                         {isClusteringTask
@@ -2062,7 +2066,7 @@ export default function WorkspacePage({
                       </p>
                     </div>
 
-                    <table className="data-table min-w-full">
+                    <table className="data-table w-max min-w-full">
                       <thead>
                         <tr>
                           {assignmentColumns.map((column) => (

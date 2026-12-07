@@ -101,3 +101,66 @@ export async function updateOrganizationMemberRole(
 
   return result;
 }
+
+
+export async function removeOrganizationMember(
+  token: string,
+  organizationId: string,
+  userId: string,
+) {
+  return apiRequest<{ success: boolean; message: string }>(
+    `/organizations/${encodeURIComponent(organizationId)}/members/${encodeURIComponent(userId)}`,
+    token,
+    { method: "DELETE" },
+  );
+}
+
+export interface OrganizationInvitation {
+  id: string;
+  organization_id: string;
+  email: string;
+  role: "admin" | "analyst" | "viewer";
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+  invited_by_name: string;
+}
+
+export async function getOrganizationInvitations(token: string, organizationId: string) {
+  const result = await apiRequest<{ success: boolean; data: OrganizationInvitation[] }>(
+    `/organizations/${encodeURIComponent(organizationId)}/invitations`, token,
+  );
+  return result.data;
+}
+
+export async function inviteOrganizationMember(
+  token: string,
+  organizationId: string,
+  email: string,
+  role: "admin" | "analyst" | "viewer",
+) {
+  return apiRequest<{ success: boolean; message: string; data: unknown }>(
+    `/organizations/${encodeURIComponent(organizationId)}/invitations`, token,
+    { method: "POST", body: JSON.stringify({ email, role }) },
+  );
+}
+
+export async function revokeOrganizationInvitation(
+  token: string,
+  organizationId: string,
+  invitationId: string,
+) {
+  return apiRequest<{ success: boolean; message: string }>(
+    `/organizations/${encodeURIComponent(organizationId)}/invitations/${encodeURIComponent(invitationId)}`,
+    token,
+    { method: "DELETE" },
+  );
+}
+
+export async function acceptOrganizationInvitation(token: string, invitationToken: string) {
+  return apiRequest<{ success: boolean; message: string; data: unknown }>(
+    "/invitations/accept", token,
+    { method: "POST", body: JSON.stringify({ token: invitationToken }) },
+  );
+}

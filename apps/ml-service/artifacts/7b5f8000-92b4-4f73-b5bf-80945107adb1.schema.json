@@ -1,0 +1,82 @@
+{
+  "model_id": "7b5f8000-92b4-4f73-b5bf-80945107adb1",
+  "task": "regression",
+  "algorithm": "random_forest",
+  "target_column": "CreditScore",
+  "features": [
+    {
+      "name": "RowNumber",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "CustomerId",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "Surname",
+      "type": "category",
+      "nullable": false
+    },
+    {
+      "name": "Geography",
+      "type": "category",
+      "nullable": false,
+      "options": [
+        "France",
+        "Spain",
+        "Germany"
+      ]
+    },
+    {
+      "name": "Gender",
+      "type": "category",
+      "nullable": false,
+      "options": [
+        "Female",
+        "Male"
+      ]
+    },
+    {
+      "name": "Age",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "Tenure",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "Balance",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "NumOfProducts",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "HasCrCard",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "IsActiveMember",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "EstimatedSalary",
+      "type": "number",
+      "nullable": false
+    },
+    {
+      "name": "Exited",
+      "type": "number",
+      "nullable": false
+    }
+  ]
+}

@@ -4,11 +4,20 @@ interface SignupPayload {
   name: string;
   email: string;
   password: string;
+  organizationName?: string;
 }
 
 interface LoginPayload {
   email: string;
   password: string;
+  organizationName?: string;
+}
+
+interface OrganizationMembership {
+  id: string;
+  name: string;
+  slug: string;
+  role: "owner" | "admin" | "analyst" | "viewer";
 }
 
 interface AuthResponse {
@@ -22,6 +31,7 @@ interface AuthResponse {
     name: string;
     email: string;
   };
+  organizations?: OrganizationMembership[];
 }
 
 interface AuthApiResponse {
@@ -46,7 +56,7 @@ export function signupUser(data: SignupPayload) {
   return apiRequest<AuthApiResponse>("/auth/register", "", {
     method: "POST",
     body: JSON.stringify(data),
-  }).then(normalizeAuthResponse);
+  });
 }
 
 export function loginUser(data: LoginPayload) {
@@ -54,4 +64,29 @@ export function loginUser(data: LoginPayload) {
     method: "POST",
     body: JSON.stringify(data),
   }).then(normalizeAuthResponse);
+}
+
+
+export function verifyEmail(token: string) {
+  return apiRequest<{ success: boolean; message: string }>("/auth/verify-email", "", {
+    method: "POST", body: JSON.stringify({ token }),
+  });
+}
+
+export function resendVerification(email: string) {
+  return apiRequest<{ success: boolean; message: string }>("/auth/resend-verification", "", {
+    method: "POST", body: JSON.stringify({ email }),
+  });
+}
+
+export function forgotPassword(email: string) {
+  return apiRequest<{ success: boolean; message: string }>("/auth/forgot-password", "", {
+    method: "POST", body: JSON.stringify({ email }),
+  });
+}
+
+export function resetPassword(token: string, password: string) {
+  return apiRequest<{ success: boolean; message: string }>("/auth/reset-password", "", {
+    method: "POST", body: JSON.stringify({ token, password }),
+  });
 }

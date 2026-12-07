@@ -3,6 +3,7 @@ import { Router } from "express";
 import { authenticateToken } from "../middleware/auth.middleware.ts";
 import { requireOrganizationMembership } from "../middleware/organization.middleware.ts";
 import { uploadCsv } from "../middleware/upload.middleware.ts";
+import { requireOrganizationRole } from "../middleware/rbac.middleware.ts";
 
 import {
   deleteDatasetHandler,
@@ -35,7 +36,7 @@ router.use(requireOrganizationMembership);
 router.post("/:datasetId/profile", profileDatasetHandler);
 
 // Upload a CSV dataset
-router.post("/", uploadCsv, uploadDatasetHandler);
+router.post("/", requireOrganizationRole("owner", "admin", "analyst"), uploadCsv, uploadDatasetHandler);
 
 // List datasets
 router.get("/", listDatasetsHandler);
@@ -44,7 +45,7 @@ router.get("/", listDatasetsHandler);
 router.get("/:datasetId", getDatasetHandler);
 
 // Soft-delete a dataset
-router.delete("/:datasetId", deleteDatasetHandler);
+router.delete("/:datasetId", requireOrganizationRole("owner", "admin", "analyst"), deleteDatasetHandler);
 
 router.get("/:datasetId/preview", previewDatasetHandler);
 
@@ -52,9 +53,9 @@ router.post("/:datasetId/distribution", columnDistributionHandler);
 
 router.post("/:datasetId/clean/preview", previewDataCleaningHandler);
 
-router.post("/:datasetId/clean/save", saveCleanedDatasetVersionHandler);
+router.post("/:datasetId/clean/save", requireOrganizationRole("owner", "admin", "analyst"), saveCleanedDatasetVersionHandler);
 
-router.post("/:datasetId/train", trainDatasetModelHandler);
+router.post("/:datasetId/train", requireOrganizationRole("owner", "admin", "analyst"), trainDatasetModelHandler);
 
 // =====================================================
 // Unsupervised Machine Learning
@@ -64,6 +65,7 @@ router.post(
   "/:datasetId/clustering",
   authenticateToken,
   requireOrganizationMembership,
+  requireOrganizationRole("owner", "admin", "analyst"),
   runClusteringHandler,
 );
 
@@ -71,6 +73,7 @@ router.post(
   "/:datasetId/dimensionality-reduction",
   authenticateToken,
   requireOrganizationMembership,
+  requireOrganizationRole("owner", "admin", "analyst"),
   runDimensionalityReductionHandler,
 );
 
@@ -78,6 +81,7 @@ router.post(
   "/:datasetId/anomaly-detection",
   authenticateToken,
   requireOrganizationMembership,
+  requireOrganizationRole("owner", "admin", "analyst"),
   runAnomalyDetectionHandler,
 );
 

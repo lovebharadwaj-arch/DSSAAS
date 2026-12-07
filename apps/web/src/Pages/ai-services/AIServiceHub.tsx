@@ -343,10 +343,14 @@ function Topbar({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search anything..."
+            aria-label="Search workspace"
           />
           <kbd>⌘ K</kbd>
         </label>
-        <button className="icon-button relative" title="Notifications">
+        <button
+          className="icon-button relative"
+          title="Notifications"
+          aria-label="Notifications">
           <Bell size={18} />
           <span className="notification-dot" />
         </button>
@@ -752,6 +756,7 @@ function DatasetTable({
           <thead>
             <tr>
               <th>
+                <span className="sr-only">Selection</span>
                 <input
                   type="checkbox"
                   aria-label="Select all"
@@ -765,7 +770,9 @@ function DatasetTable({
               <th>Columns</th>
               <th>Status</th>
               <th>Updated</th>
-              <th></th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -816,7 +823,10 @@ function DatasetTable({
                 </td>
                 <td className="whitespace-nowrap">{d.updated}</td>
                 <td>
-                  <button className="icon-button">
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`More actions for ${d.name}`}>
                     <MoreHorizontal size={16} />
                   </button>
                 </td>
@@ -1919,7 +1929,9 @@ function ModelsPage() {
                 <th>Metric</th>
                 <th>Status</th>
                 <th>Updated</th>
-                <th />
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -2139,7 +2151,9 @@ function TeamPage() {
                 <th>Role</th>
                 <th>Last active</th>
                 <th>Status</th>
-                <th />
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>

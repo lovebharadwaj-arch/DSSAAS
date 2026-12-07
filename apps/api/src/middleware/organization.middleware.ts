@@ -22,15 +22,6 @@ export async function requireOrganizationMembership(
     req.body?.organizationId ??
     req.query.organizationId;
 
-  // Temporary debugging
-  console.log("ORGANIZATION MIDDLEWARE DEBUG:", {
-    method: req.method,
-    originalUrl: req.originalUrl,
-    params: req.params,
-    organizationId,
-    userId,
-  });
-
   // Verify authentication
   if (!userId) {
     res.status(401).json({

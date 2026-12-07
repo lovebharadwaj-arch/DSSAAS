@@ -146,7 +146,7 @@ export default function Dashboard({
     <>
       <PageHeader
         eyebrow="OVERVIEW / MONDAY, OCTOBER 21"
-        title="Good afternoon 👋"
+        title="Good afternoon "
         subtitle="Here's what's happening across your data workspace today."
         action="Upload dataset"
         onAction={() => setPage("Datasets")}

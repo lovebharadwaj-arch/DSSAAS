@@ -18,7 +18,7 @@ import {
   Zap,
 } from "lucide-react";
 import "../../index.css";
-import { getMyOrganizations } from "../../lib/organizationApi";
+import { getMyOrganizations, type Organization } from "../../lib/organizationApi";
 import { listDatasets, type DatasetRecord } from "../../service/datasetService";
 import BrandLogo from "./BrandLogo";
 
@@ -76,6 +76,7 @@ export default function Sidebar({
 }) {
   const [workspaceName, setWorkspaceName] = useState("My Workspace");
   const [datasets, setDatasets] = useState<DatasetRecord[]>([]);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
 
   useEffect(() => {
     const token =
@@ -95,6 +96,7 @@ export default function Sidebar({
       const organization = organizations.find(
         (item) => item.id === organizationId,
       );
+      setOrganizations(organizations);
       setWorkspaceName(
         organization?.name ?? organizations[0]?.name ?? "My Workspace",
       );
@@ -141,20 +143,35 @@ export default function Sidebar({
         </button>
       </div>
       <div className="px-4 pb-4">
-        <button className="workspace-switch">
+        <div className="workspace-switch">
           <div className="workspace-avatar">
             {workspaceName.trim().charAt(0).toUpperCase() || "W"}
           </div>
           <div className="min-w-0 flex-1 text-left">
-            <div className="text-xs font-semibold text-white">
-              {workspaceName}
-            </div>
+            {organizations.length > 1 ? (
+              <select
+                aria-label="Switch organization"
+                className="w-full border-0 bg-transparent text-xs font-semibold text-white outline-none"
+                value={sessionStorage.getItem("organizationId") ?? ""}
+                onChange={(event) => {
+                  sessionStorage.setItem("organizationId", event.target.value);
+                  window.location.reload();
+                }}>
+                {organizations.map((organization) => (
+                  <option className="bg-slate-900" key={organization.id} value={organization.id}>
+                    {organization.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="text-xs font-semibold text-white">{workspaceName}</div>
+            )}
             <div className="mt-0.5 text-[10px] text-slate-500">
               {datasets.length} datasets in workspace
             </div>
           </div>
           <ChevronDown size={14} className="text-slate-500" />
-        </button>
+        </div>
       </div>
       <div className="sidebar-label">WORKSPACE</div>
       <nav className="space-y-1 px-3">

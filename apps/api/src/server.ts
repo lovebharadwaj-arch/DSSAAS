@@ -19,8 +19,12 @@ import csvCorrectorRoutes from "./routes/csvCorrector.routes.ts";
 import datasetRoutes from "./routes/dataset.route.ts";
 import datasetUploadRoutes from "./routes/datasetUpload.routes.ts";
 import mlRoutes from "./routes/ML.routes.ts";
+import nlpRoutes from "./routes/NLP.routes.ts";
 
 import biDashboardRoutes from "./routes/biDashboard.route.ts";
+import cvRoutes from "./routes/CV.routes.ts";
+import dlRoutes from "./routes/DL.routes.ts";
+import invitationRoutes from "./routes/invitation.route.ts";
 import modelRoutes from "./routes/model.routes.ts";
 import organizationRoutes from "./routes/organization.route.ts";
 import organizationMemberRoutes from "./routes/organizationMember.route.ts";
@@ -64,6 +68,8 @@ app.get("/api/auth/me", authenticateToken, (req: AuthenticatedRequest, res) => {
   });
 });
 app.use("/api/organizations/:organizationId/members", organizationMemberRoutes);
+app.use("/api/organizations/:organizationId", invitationRoutes);
+app.use("/api/invitations", invitationRoutes);
 
 // Start the server only after database connections succeed
 async function startServer(): Promise<void> {
@@ -85,11 +91,14 @@ void startServer();
 app.use("/api/organizations/:organizationId/datasets", datasetUploadRoutes);
 app.use("/api/organizations/:organizationId/datasets", datasetRoutes);
 app.use("/api/organizations/:organizationId/models", modelRoutes);
+app.use("/api/organizations/:organizationId/deep-learning", dlRoutes);
+app.use("/api/organizations/:organizationId/computer-vision", cvRoutes);
 
 app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use("/api", csvCorrectorRoutes);
 
 app.use("/api/models", mlRoutes);
+app.use("/api/nlp", nlpRoutes);
 app.use("/api/bi-dashboard", biDashboardRoutes);
 app.use("/api/organizations/:organizationId/dashboards", biDashboardRoutes);

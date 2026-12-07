@@ -18,8 +18,8 @@ export interface CreateTrainingJobInput {
   organizationId: string;
   datasetId: string;
   userId: string;
-  task: "classification" | "regression";
-  targetColumn: string;
+  task: "classification" | "regression" | "sequence_prediction" | "representation_learning" | "text_classification" | "image_classification" | "object_detection" | "segmentation" | "ocr" | "video_analysis";
+  targetColumn?: string;
   testSize: number;
   algorithm?: string;
 }
@@ -29,7 +29,7 @@ export interface ModelMetadataInput {
   analysisJobId: string;
   name: string;
   algorithm: string;
-  taskType: "classification" | "regression";
+  taskType: "classification" | "regression" | "sequence_prediction" | "representation_learning" | "text_classification" | "image_classification" | "object_detection" | "segmentation" | "ocr" | "video_analysis";
   metrics: Record<string, number>;
   artifactKey?: string | null;
 }

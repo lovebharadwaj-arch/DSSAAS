@@ -12,7 +12,7 @@ from service.unsupervised_service import (
     perform_anomaly_detection,
 )
 
-router = APIRouter()
+router = APIRouter(prefix="/unsupervised", tags=["Unsupervised Learning"])
 
 
 class ClusteringRequest(BaseModel):

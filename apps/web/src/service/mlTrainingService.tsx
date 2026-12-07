@@ -1,6 +1,6 @@
 import { apiRequest } from "../lib/api";
 
-export type MLTask = "classification" | "regression";
+export type MLTask = "classification" | "regression" | "sequence_prediction" | "representation_learning" | "text_classification" | "image_classification" | "object_detection" | "segmentation" | "ocr" | "video_analysis";
 
 // ---------------------------------------------
 // Unsupervised learning types

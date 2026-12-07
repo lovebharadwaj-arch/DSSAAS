@@ -54,6 +54,7 @@ export default function Topbar({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search anything..."
+            aria-label="Search workspace"
           />
           <kbd>⌘ K</kbd>
         </label>
@@ -61,8 +62,9 @@ export default function Topbar({
         <button
           type="button"
           className="icon-button relative"
-          title="Notifications">
-          <Bell size={18} />
+          title="Notifications"
+          aria-label="Notifications">
+          <Bell size={18} aria-label="Notifications" />
           <span className="notification-dot" />
         </button>
 
@@ -74,7 +76,8 @@ export default function Topbar({
             <button
               type="button"
               onClick={() => setPage("Settings")}
-              className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-800/70">
+              className="flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-800/70"
+              aria-label="Open profile settings">
               <div className="user-avatar">LB</div>
 
               <div className="hidden text-left sm:block">
@@ -95,7 +98,8 @@ export default function Topbar({
             <button
               type="button"
               onClick={handleLogout}
-              className="btn-primary rounded-lg px-5 py-2.5 text-sm font-semibold text-white">
+              className="btn-primary rounded-lg px-5 py-2.5 text-sm font-semibold text-white"
+              aria-label="Log out">
               Logout
             </button>
           </>

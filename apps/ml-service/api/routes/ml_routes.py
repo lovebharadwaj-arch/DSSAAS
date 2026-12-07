@@ -5,7 +5,7 @@ from schemas.ml_schema import LinearRegressionRequest
 
 from services.ml_service import MLService
 
-router = APIRouter();
+router = APIRouter( tags=["Machine Learning"]);
 
 
 

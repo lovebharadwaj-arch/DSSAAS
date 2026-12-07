@@ -13,6 +13,7 @@ import {
 } from "../controllers/modelManagement.controller.ts";
 import { authenticateToken } from "../middleware/auth.middleware.ts";
 import { requireOrganizationMembership } from "../middleware/organization.middleware.ts";
+import { requireOrganizationRole } from "../middleware/rbac.middleware.ts";
 
 const router = Router({ mergeParams: true });
 
@@ -21,10 +22,10 @@ router.use(requireOrganizationMembership);
 
 router.get("/jobs", listOrganizationJobsHandler);
 router.get("/", listOrganizationModelsHandler);
-router.post("/:modelId/predict", predictOrganizationModelHandler);
+router.post("/:modelId/predict", requireOrganizationRole("owner", "admin", "analyst"), predictOrganizationModelHandler);
 router.get("/:modelId/schema", getOrganizationModelSchemaHandler);
-router.post("/:modelId/promote", promoteOrganizationModelHandler);
-router.delete("/:modelId", archiveOrganizationModelHandler);
+router.post("/:modelId/promote", requireOrganizationRole("owner", "admin"), promoteOrganizationModelHandler);
+router.delete("/:modelId", requireOrganizationRole("owner", "admin"), archiveOrganizationModelHandler);
 router.get("/:modelId/details", getOrganizationModelDetailsHandler);
 router.get(
   "/:modelId/artifacts/status",

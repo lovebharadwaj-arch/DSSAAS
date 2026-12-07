@@ -4,7 +4,11 @@ import PageHeader from "../../component/dashboard/PageHeader";
 import StatCard from "../../component/dashboard/StatCard";
 import { useAuth } from "../../context/authContext";
 import {
-  addOrganizationMember,
+  inviteOrganizationMember,
+  getOrganizationInvitations,
+  revokeOrganizationInvitation,
+  removeOrganizationMember,
+  type OrganizationInvitation,
   getOrganizationMembers,
   updateOrganizationMemberRole,
   type OrganizationMember,
@@ -20,6 +24,7 @@ const roleLabels: Record<string, string> = {
 export default function TeamPage() {
   const { user, token } = useAuth();
   const [members, setMembers] = useState<OrganizationMember[]>([]);
+  const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"admin" | "analyst" | "viewer">(
     "viewer",
@@ -54,6 +59,10 @@ export default function TeamPage() {
     try {
       const data = await getOrganizationMembers(token, organizationId);
       setMembers(data);
+      if (canManageMembers || members.length >= 0) {
+        const pending = await getOrganizationInvitations(token, organizationId).catch(() => []);
+        setInvitations(pending.filter((item) => !item.accepted_at && !item.revoked_at && new Date(item.expires_at) > new Date()));
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Unable to load team members.",
@@ -83,16 +92,40 @@ export default function TeamPage() {
     setNotice("");
 
     try {
-      await addOrganizationMember(token, organizationId, email, inviteRole);
+      await inviteOrganizationMember(token, organizationId, email, inviteRole);
       setInviteEmail("");
       setInviteRole(currentUserRole === "owner" ? "admin" : "viewer");
       await fetchMembers();
-      setNotice("Member added successfully.");
+      setNotice("Invitation sent successfully.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add member.");
+      setError(err instanceof Error ? err.message : "Unable to send invitation.");
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleRevokeInvitation = async (invitationId: string) => {
+    if (!canManageMembers || !token || !organizationId) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await revokeOrganizationInvitation(token, organizationId, invitationId);
+      await fetchMembers();
+      setNotice("Invitation revoked.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to revoke invitation.");
+    } finally { setSaving(false); }
+  };
+
+  const handleRemoveMember = async (member: OrganizationMember) => {
+    if (!canManageMembers || !token || !organizationId || member.user_id === user?.id) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      await removeOrganizationMember(token, organizationId, member.user_id);
+      await fetchMembers();
+      setNotice(`${member.name} was removed from the organization.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to remove member.");
+    } finally { setSaving(false); }
   };
 
   const handleRoleChange = async (
@@ -223,8 +256,25 @@ export default function TeamPage() {
               className="primary-button disabled:opacity-60"
               onClick={() => void handleInviteMember()}
               disabled={saving || !inviteEmail.trim()}>
-              {saving ? "Adding..." : "Add member"}
+              {saving ? "Sending..." : "Send invitation"}
             </button>
+          </div>
+        </section>
+      )}
+
+      {canManageMembers && invitations.length > 0 && (
+        <section className="panel mb-5 p-5 sm:p-6">
+          <h2 className="mb-4 font-semibold text-white">Pending invitations</h2>
+          <div className="space-y-2">
+            {invitations.map((invitation) => (
+              <div key={invitation.id} className="flex items-center justify-between rounded-xl border border-slate-800 px-4 py-3">
+                <div>
+                  <div className="text-xs font-semibold text-slate-200">{invitation.email}</div>
+                  <div className="mt-1 text-[10px] text-slate-500">{roleLabels[invitation.role]} · expires {new Date(invitation.expires_at).toLocaleString()}</div>
+                </div>
+                <button type="button" className="secondary-button" disabled={saving} onClick={() => void handleRevokeInvitation(invitation.id)}>Revoke</button>
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -313,9 +363,14 @@ export default function TeamPage() {
                     </td>
                     <td>{new Date(member.joined_at).toLocaleDateString()}</td>
                     <td>
-                      <span className="status-pill status-ready">
-                        <span className="status-dot" /> Active
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="status-pill status-ready">
+                          <span className="status-dot" /> Active
+                        </span>
+                        {canManageMembers && member.user_id !== user?.id && member.role !== "owner" && (
+                          <button type="button" className="text-[10px] text-rose-300 hover:text-rose-200" disabled={saving} onClick={() => void handleRemoveMember(member)}>Remove</button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );

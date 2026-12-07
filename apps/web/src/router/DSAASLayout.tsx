@@ -1,18 +1,29 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 
-import Dashboard from "../Pages/Dashboard";
-import ServicesPage from "../Pages/ai-services/ServicePage";
-import DataAnalyticsPage from "../Pages/analytics/DataAnalyticsPage";
-import CsvCorrectorPage from "../Pages/csv-corrector/CsvCorrectorPageRedesign";
-import DataCleaningPage from "../Pages/data-cleaning/DataCleaningPage";
-import DatasetsPage from "../Pages/datasets/DatasetPage";
-import WorkspacePage from "../Pages/machine-learning/MachineLearningWorkspace";
-import SettingsPage from "../Pages/management/SettingPage";
-import TeamPage from "../Pages/management/TeamPage";
-import ModelsPage from "../Pages/models/ModelsPage";
-import PowerBIPage from "../Pages/powerbi/PowerBIPage";
-import ReportsPage from "../Pages/reports/ReportPage";
+const ServicesPage = lazy(() => import("../Pages/ai-services/ServicePage"));
+const DataAnalyticsPage = lazy(
+  () => import("../Pages/analytics/DataAnalyticsPage"),
+);
+const CsvCorrectorPage = lazy(
+  () => import("../Pages/csv-corrector/CsvCorrectorPageRedesign"),
+);
+const Dashboard = lazy(() => import("../Pages/Dashboard"));
+const DataCleaningPage = lazy(
+  () => import("../Pages/data-cleaning/DataCleaningPage"),
+);
+const DatasetsPage = lazy(() => import("../Pages/datasets/DatasetPage"));
+const WorkspacePage = lazy(
+  () => import("../Pages/machine-learning/MachineLearningWorkspace"),
+);
+const NLPWorkspacePage = lazy(() => import("../Pages/nlp/NLPWorkspace"));
+const DeepLearningWorkspacePage = lazy(() => import("../Pages/deep-learning/DeepLearningWorkspace"));
+const ComputerVisionWorkspacePage = lazy(() => import("../Pages/computer-vision/ComputerVisionWorkspace"));
+const SettingsPage = lazy(() => import("../Pages/management/SettingPage"));
+const TeamPage = lazy(() => import("../Pages/management/TeamPage"));
+const ModelsPage = lazy(() => import("../Pages/models/ModelsPage"));
+const PowerBIPage = lazy(() => import("../Pages/powerbi/PowerBIPage"));
+const ReportsPage = lazy(() => import("../Pages/reports/ReportPage"));
 
 import Sidebar from "../component/dashboard/Sidebar";
 import Topbar from "../component/dashboard/Topbar";
@@ -83,6 +94,12 @@ export default function DSSAASLayout() {
     setPage("AI Services");
   };
 
+  const pageFallback = (
+    <div className="flex min-h-[260px] items-center justify-center text-sm text-slate-400">
+      Loading…
+    </div>
+  );
+
   const renderPage = () => {
     switch (page) {
       case "Dashboard":
@@ -107,22 +124,13 @@ export default function DSSAASLayout() {
         );
 
       case "DL Workspace":
-        return (
-          <WorkspacePage service="DL" onBack={() => setPage("AI Services")} />
-        );
+        return <DeepLearningWorkspacePage onBack={() => setPage("AI Services")} />;
 
       case "NLP Workspace":
-        return (
-          <WorkspacePage service="NLP" onBack={() => setPage("AI Services")} />
-        );
+        return <NLPWorkspacePage onBack={() => setPage("AI Services")} />;
 
       case "Computer Vision Workspace":
-        return (
-          <WorkspacePage
-            service="Computer Vision"
-            onBack={() => setPage("AI Services")}
-          />
-        );
+        return <ComputerVisionWorkspacePage onBack={() => setPage("AI Services")} />;
 
       case "AI Workspace":
         return (
@@ -170,7 +178,7 @@ export default function DSSAASLayout() {
         />
 
         <div className="page-content">
-          {renderPage()}
+          <Suspense fallback={pageFallback}>{renderPage()}</Suspense>
           <Outlet />
         </div>
 

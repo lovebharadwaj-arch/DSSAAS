@@ -12,6 +12,7 @@ const Signup = () => {
     email: "",
     password: "",
     cnf_password: "",
+    organizationName: "",
   });
 
   const [error, setError] = useState("");
@@ -42,11 +43,12 @@ const Signup = () => {
         name: form.username,
         email: form.email,
         password: form.password,
+        organizationName: form.organizationName,
       });
 
       console.log("Signup successful:", result.message);
 
-      navigate("/home");
+      navigate("/login");
     } catch (error) {
       setError(error instanceof Error ? error.message : "Signup failed");
     } finally {
@@ -85,6 +87,19 @@ const Signup = () => {
                 placeholder="Enter your name"
                 required={true}
                 value={form.username}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div className="mb-5">
+              <Input
+                label="Organization name"
+                id="organizationName"
+                name="organizationName"
+                type="text"
+                placeholder="Enter organization or workspace name"
+                required={true}
+                value={form.organizationName}
                 onChange={handleChange}
               />
             </div>
