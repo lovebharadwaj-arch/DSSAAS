@@ -18,7 +18,7 @@ from api.routes.csv_routes import router as csv_router
 from api.routes.nlp_routes import router as nlp_router
 from api.routes.deep_learning_routes import router as deep_learning_router
 from api.routes.computer_vision_routes import router as computer_vision_router
-
+from sql_services.api.routes.sql_routes import router as sql_router
 
 
 # --------------------------------------------------
@@ -88,6 +88,14 @@ def health():
         "status": "ok",
         "service": "ml-service",
     }
+
+
+# --------------------------------------------------
+# SQL ROutes
+# --------------------------------------------------
+
+
+app.include_router(sql_router)
 
 # --------------------------------------------------
 # Application Startup

@@ -7,7 +7,7 @@ import { decryptCredentials } from "./credentials.service.ts";
 
 export type SqlDbType = "postgresql" | "mysql" | "sqlite" | "sqlserver";
 
-interface ConnectionRecord {
+export interface ConnectionRecord {
   id: string;
   organization_id: string;
   db_type: SqlDbType;
@@ -86,7 +86,7 @@ export async function testConnection(record: ConnectionRecord): Promise<void> {
 
   if (record.db_type === "sqlserver") {
     const client = new sqlServer.ConnectionPool({
-      server: record.host ,
+      server: record.host,
       port: record.port ?? undefined,
       database: record.database_name ?? undefined,
       user: record.username ?? undefined,

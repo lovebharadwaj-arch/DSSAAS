@@ -28,6 +28,7 @@ import invitationRoutes from "./routes/invitation.route.ts";
 import modelRoutes from "./routes/model.routes.ts";
 import organizationRoutes from "./routes/organization.route.ts";
 import organizationMemberRoutes from "./routes/organizationMember.route.ts";
+import sqlAnalyticsRoutes from "./routes/sqlAnalytics.route.ts";
 
 dotenv.config();
 
@@ -102,3 +103,5 @@ app.use("/api/models", mlRoutes);
 app.use("/api/nlp", nlpRoutes);
 app.use("/api/bi-dashboard", biDashboardRoutes);
 app.use("/api/organizations/:organizationId/dashboards", biDashboardRoutes);
+
+app.use("/api/organizations/:organizationId/sql", sqlAnalyticsRoutes);
